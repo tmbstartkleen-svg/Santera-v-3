@@ -9,7 +9,16 @@ async function addTimeline(db, facilityId, eventType, title, detail = '', source
 export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ tasks: [] });
   const url = new URL(request.url); const facilityId = url.searchParams.get('facility_id');
-  const query = facilityId ? 'SELECT * FROM facility_tasks WHERE facility_id=? ORDER BY CASE status WHEN 'Open' THEN 0 ELSE 1 END, due_at ASC, created_at DESC' : 'SELECT * FROM facility_tasks ORDER BY due_at ASC, created_at DESC LIMIT 250';
+  const query = facilityId ? `SELECT *
+FROM facility_tasks
+WHERE facility_id=?
+ORDER BY
+  CASE status
+    WHEN 'Open' THEN 0
+    ELSE 1
+  END,
+  due_at ASC,
+  created_at DESC` : 'SELECT * FROM facility_tasks ORDER BY due_at ASC, created_at DESC LIMIT 250';
   const statement = env.DB.prepare(query); const { results } = facilityId ? await statement.bind(facilityId).all() : await statement.all();
   return json({ tasks: results });
 }
