@@ -33,16 +33,10 @@ function numberOrNull(value) {
 }
 
 function coordinatesFor(item) {
-  const lat = numberOrNull(
-    item?.lat ?? item?.latitude ?? item?.location_lat ?? item?.geocode_lat
-  )
+  const lat = numberOrNull(item?.lat ?? item?.latitude ?? item?.location_lat ?? item?.geocode_lat)
   const lng = numberOrNull(
-    item?.lng ??
-      item?.lon ??
-      item?.longitude ??
-      item?.location_lng ??
-      item?.location_lon ??
-      item?.geocode_lng
+    item?.lng ?? item?.lon ?? item?.longitude ?? item?.location_lng ??
+    item?.location_lon ?? item?.geocode_lng
   )
 
   if (lat === null || lng === null) return null
@@ -62,26 +56,15 @@ function facilityMatch(item, facilities) {
   const direct = coordinatesFor(item)
   if (direct) return direct
 
-  const names = [
-    item?.firm,
-    item?.firm_name,
-    item?.facility_name,
-    item?.company,
-    item?.title,
-  ]
+  const names = [item?.firm, item?.firm_name, item?.facility_name, item?.company, item?.title]
     .map(normalizeText)
     .filter(Boolean)
-
   const city = normalizeText(item?.city)
   const state = normalizeText(item?.state)
 
   const match = facilities.find(facility => {
-    const facilityName = normalizeText(
-      facility.name || facility.facility_name || facility.company
-    )
-    const nameMatch = names.some(
-      name => facilityName.includes(name) || name.includes(facilityName)
-    )
+    const facilityName = normalizeText(facility.name || facility.facility_name || facility.company)
+    const nameMatch = names.some(name => facilityName.includes(name) || name.includes(facilityName))
     const cityMatch = !city || normalizeText(facility.city) === city
     const stateMatch = !state || normalizeText(facility.state) === state
     return nameMatch && cityMatch && stateMatch
@@ -97,9 +80,8 @@ function distanceInMiles(lat1, lng1, lat2, lng2) {
   const longitudeDifference = toRadians(lng2 - lng1)
   const a =
     Math.sin(latitudeDifference / 2) ** 2 +
-    Math.cos(toRadians(lat1)) *
-      Math.cos(toRadians(lat2)) *
-      Math.sin(longitudeDifference / 2) ** 2
+    Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2)) *
+    Math.sin(longitudeDifference / 2) ** 2
 
   return earthRadiusMiles * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
 }
@@ -113,10 +95,7 @@ function FitBounds({ points }) {
       return
     }
 
-    map.fitBounds(L.latLngBounds(points), {
-      padding: [42, 42],
-      maxZoom: 10,
-    })
+    map.fitBounds(L.latLngBounds(points), { padding: [42, 42], maxZoom: 10 })
   }, [map, points])
 
   return null
@@ -144,31 +123,56 @@ function formatDate(value) {
   const parsed = new Date(value)
   return Number.isNaN(parsed.getTime())
     ? String(value)
-    : parsed.toLocaleDateString(undefined, {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-      })
+    : parsed.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 function sourceUrl(item) {
   return item?.url || item?.source_url || item?.link || ''
 }
 
+function normalizeRecall(row) {
+  return {
+    ...row,
+    id: row.id,
+    source: String(row.source || 'FDA').toUpperCase(),
+    firm: row.firm || row.firm_name || row.facility_name || row.company || 'Unknown facility',
+    date: row.date || row.report_date || row.published_date || '',
+    product: row.product || row.title || 'Food product',
+    reason: row.reason || row.description || '',
+    priority: row.priority || 'Medium',
+    url: row.url || row.source_url || '',
+  }
+}
+
+function normalizeProject(row) {
+  return {
+    ...row,
+    id: row.id,
+    title: row.title || 'Construction project',
+    date: row.date || row.project_date || '',
+    stage: row.stage || 'Project Intelligence',
+    description: row.description || '',
+    url: row.url || row.source_url || row.link || '',
+  }
+}
+
 export default function FacilityMap({
   onOpenFacility,
   onAddToRoute,
   routeFacilities = [],
-  recalls = [],
-  projects = [],
+  recalls: suppliedRecalls,
+  projects: suppliedProjects,
 }) {
   const [facilities, setFacilities] = useState([])
+  const [liveRecalls, setLiveRecalls] = useState([])
+  const [liveProjects, setLiveProjects] = useState([])
   const [search, setSearch] = useState('')
   const [stateFilter, setStateFilter] = useState('')
   const [userLocation, setUserLocation] = useState(null)
   const [nearbyOnly, setNearbyOnly] = useState(false)
   const [nearbyRadius, setNearbyRadius] = useState(DEFAULT_NEARBY_RADIUS_MILES)
   const [locating, setLocating] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [layers, setLayers] = useState({
     facilities: true,
@@ -181,20 +185,46 @@ export default function FacilityMap({
   useEffect(() => {
     let cancelled = false
 
-    async function loadFacilities() {
+    async function loadIntelligence() {
+      setLoading(true)
+      setError('')
+
       try {
-        const response = await fetch('/api/facilities?mapped=1')
-        const data = await response.json()
-        if (!response.ok) throw new Error(data.error || 'Could not load facilities.')
-        if (!cancelled) setFacilities(data.facilities || [])
+        const requests = [fetch('/api/facilities?mapped=1')]
+        if (!Array.isArray(suppliedRecalls)) requests.push(fetch('/api/recalls'))
+        if (!Array.isArray(suppliedProjects)) requests.push(fetch('/api/projects'))
+
+        const responses = await Promise.all(requests)
+        const payloads = await Promise.all(responses.map(response => response.json()))
+        const failed = responses.find(response => !response.ok)
+        if (failed) throw new Error(`Map intelligence request failed with status ${failed.status}`)
+
+        if (cancelled) return
+
+        setFacilities(payloads[0]?.facilities || [])
+        let payloadIndex = 1
+
+        if (!Array.isArray(suppliedRecalls)) {
+          setLiveRecalls((payloads[payloadIndex]?.results || []).map(normalizeRecall))
+          payloadIndex += 1
+        }
+
+        if (!Array.isArray(suppliedProjects)) {
+          setLiveProjects((payloads[payloadIndex]?.results || []).map(normalizeProject))
+        }
       } catch (requestError) {
-        if (!cancelled) setError(requestError.message)
+        if (!cancelled) setError(requestError.message || 'Could not load map intelligence.')
+      } finally {
+        if (!cancelled) setLoading(false)
       }
     }
 
-    loadFacilities()
+    loadIntelligence()
     return () => { cancelled = true }
-  }, [])
+  }, [suppliedProjects, suppliedRecalls])
+
+  const recalls = Array.isArray(suppliedRecalls) ? suppliedRecalls : liveRecalls
+  const projects = Array.isArray(suppliedProjects) ? suppliedProjects : liveProjects
 
   const states = useMemo(
     () => [...new Set(facilities.map(item => item.state).filter(Boolean))].sort(),
@@ -213,16 +243,9 @@ export default function FacilityMap({
       .map(facility => {
         const coordinates = coordinatesFor(facility)
         if (!coordinates) return null
-
         const distance = userLocation
-          ? distanceInMiles(
-              userLocation.lat,
-              userLocation.lng,
-              coordinates[0],
-              coordinates[1]
-            )
+          ? distanceInMiles(userLocation.lat, userLocation.lng, coordinates[0], coordinates[1])
           : null
-
         return { ...facility, coordinates, distance }
       })
       .filter(Boolean)
@@ -234,10 +257,7 @@ export default function FacilityMap({
           facility.city,
           facility.state,
           facility.products,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
+        ].filter(Boolean).join(' ').toLowerCase()
 
         return (
           (!query || searchable.includes(query)) &&
@@ -288,10 +308,7 @@ export default function FacilityMap({
     setLocating(true)
     navigator.geolocation.getCurrentPosition(
       position => {
-        setUserLocation({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        })
+        setUserLocation({ lat: position.coords.latitude, lng: position.coords.longitude })
         setNearbyOnly(true)
         setLocating(false)
       },
@@ -312,12 +329,9 @@ export default function FacilityMap({
         <div>
           <p className="facility-map-page__eyebrow">Executive intelligence map</p>
           <h2>National Opportunity Command Center</h2>
-          <p>
-            View facilities, live recall signals, construction opportunities, and
-            your active route in one operational map.
-          </p>
+          <p>View facilities, live recall signals, construction opportunities, and your active route in one operational map.</p>
         </div>
-        <div className="facility-map-live"><span /> Live intelligence</div>
+        <div className="facility-map-live"><span /> {loading ? 'Loading intelligence' : 'Live intelligence'}</div>
       </header>
 
       <div className="facility-map-stats">
@@ -330,14 +344,8 @@ export default function FacilityMap({
       <div className="facility-map-toolbar">
         <label>
           Search intelligence
-          <input
-            type="search"
-            value={search}
-            onChange={event => setSearch(event.target.value)}
-            placeholder="Facility, city, state, product..."
-          />
+          <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Facility, city, state, product..." />
         </label>
-
         <label>
           State
           <select value={stateFilter} onChange={event => setStateFilter(event.target.value)}>
@@ -345,16 +353,12 @@ export default function FacilityMap({
             {states.map(state => <option key={state}>{state}</option>)}
           </select>
         </label>
-
         <label>
           Nearby radius
           <select value={nearbyRadius} onChange={event => setNearbyRadius(Number(event.target.value))}>
-            {[10, 25, 50, 100, 250].map(value => (
-              <option key={value} value={value}>{value} miles</option>
-            ))}
+            {[10, 25, 50, 100, 250].map(value => <option key={value} value={value}>{value} miles</option>)}
           </select>
         </label>
-
         <button type="button" onClick={nearbyOnly ? () => setNearbyOnly(false) : findNearbyFacilities}>
           {locating ? 'Locating...' : nearbyOnly ? 'Show nationwide' : 'Find nearby'}
         </button>
@@ -368,12 +372,7 @@ export default function FacilityMap({
           </div>
 
           {Object.entries(LAYER_CONFIG).map(([key, config]) => (
-            <button
-              type="button"
-              key={key}
-              className={layers[key] ? 'is-active' : ''}
-              onClick={() => toggleLayer(key)}
-            >
+            <button type="button" key={key} className={layers[key] ? 'is-active' : ''} onClick={() => toggleLayer(key)}>
               <span className="facility-map-layer-dot" style={{ background: config.color }} />
               <span>{config.label}</span>
               <strong>{layers[key] ? 'On' : 'Off'}</strong>
@@ -390,10 +389,7 @@ export default function FacilityMap({
         <div className="facility-map-shell">
           {error && <div className="facility-map-page__error">{error}</div>}
           <MapContainer center={DEFAULT_CENTER} zoom={4} scrollWheelZoom className="facility-map">
-            <TileLayer
-              attribution="&copy; OpenStreetMap contributors"
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
+            <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
             <FitBounds points={pointsForBounds} />
 
             {layers.route && routePoints.length > 1 && (
@@ -403,11 +399,7 @@ export default function FacilityMap({
             {layers.facilities && (
               <MarkerClusterGroup chunkedLoading showCoverageOnHover={false}>
                 {visibleFacilities.map(facility => (
-                  <Marker
-                    key={`facility-${facility.id}`}
-                    position={facility.coordinates}
-                    icon={facilityIcon(facility.priority, routeIds.has(String(facility.id)))}
-                  >
+                  <Marker key={`facility-${facility.id}`} position={facility.coordinates} icon={facilityIcon(facility.priority, routeIds.has(String(facility.id)))}>
                     <Popup>
                       <article className="facility-map-popup">
                         <span className="facility-map-popup__type">Facility</span>
@@ -417,19 +409,11 @@ export default function FacilityMap({
                         <div className="facility-map-popup__actions">
                           {onOpenFacility && <button type="button" onClick={() => onOpenFacility(facility)}>Open facility</button>}
                           {onAddToRoute && (
-                            <button
-                              type="button"
-                              disabled={routeIds.has(String(facility.id))}
-                              onClick={() => onAddToRoute(facility)}
-                            >
+                            <button type="button" disabled={routeIds.has(String(facility.id))} onClick={() => onAddToRoute(facility)}>
                               {routeIds.has(String(facility.id)) ? 'In route' : 'Add to route'}
                             </button>
                           )}
-                          <a
-                            href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(facility.coordinates.join(','))}`}
-                            target="_blank"
-                            rel="noreferrer"
-                          >Directions</a>
+                          <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(facility.coordinates.join(','))}`} target="_blank" rel="noreferrer">Directions</a>
                         </div>
                       </article>
                     </Popup>
@@ -442,13 +426,9 @@ export default function FacilityMap({
               const source = recall.source === 'USDA' ? 'usda' : 'fda'
               if (!layers[source]) return null
               const color = LAYER_CONFIG[source].color
+
               return (
-                <CircleMarker
-                  key={`recall-${recall.id}`}
-                  center={recall.coordinates}
-                  radius={recall.priority === 'Critical' ? 10 : 8}
-                  pathOptions={{ color: '#ffffff', weight: 2, fillColor: color, fillOpacity: 0.9 }}
-                >
+                <CircleMarker key={`recall-${recall.id}`} center={recall.coordinates} radius={recall.priority === 'Critical' ? 10 : 8} pathOptions={{ color: '#ffffff', weight: 2, fillColor: color, fillOpacity: 0.9 }}>
                   <Popup>
                     <article className="facility-map-popup">
                       <span className={`facility-map-popup__type is-${source}`}>{recall.source} recall</span>
@@ -464,12 +444,7 @@ export default function FacilityMap({
             })}
 
             {layers.construction && mappedProjects.map(project => (
-              <CircleMarker
-                key={`project-${project.id}`}
-                center={project.coordinates}
-                radius={8}
-                pathOptions={{ color: '#ffffff', weight: 2, fillColor: LAYER_CONFIG.construction.color, fillOpacity: 0.9 }}
-              >
+              <CircleMarker key={`project-${project.id}`} center={project.coordinates} radius={8} pathOptions={{ color: '#ffffff', weight: 2, fillColor: LAYER_CONFIG.construction.color, fillOpacity: 0.9 }}>
                 <Popup>
                   <article className="facility-map-popup">
                     <span className="facility-map-popup__type is-construction">Construction</span>
