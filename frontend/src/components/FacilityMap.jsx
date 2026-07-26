@@ -105,27 +105,6 @@ function FitBounds({ points }) {
   return null
 }
 
-function facilityIcon(priority, inRoute, favorite, inTerritory) {
-  const normalized = String(priority || '').toLowerCase()
-  const color = favorite
-    ? '#d6b35a'
-    : inTerritory
-      ? '#9b87f5'
-      : normalized === 'critical'
-        ? '#ff5d73'
-        : normalized === 'high'
-          ? '#ff9f43'
-          : '#39d98a'
-
-  return L.divIcon({
-    className: 'intel-marker-shell',
-    html: `<span class="intel-marker ${inRoute ? 'is-route' : ''} ${favorite ? 'is-favorite' : ''} ${inTerritory ? 'is-territory' : ''}" style="--marker-color:${color}">${favorite ? '★' : ''}</span>`,
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
-    popupAnchor: [0, -15],
-  })
-}
-
 function formatDate(value) {
   if (!value) return 'Date unavailable'
   const parsed = new Date(value)
@@ -173,6 +152,100 @@ function readStoredSet(key) {
   }
 }
 
+function scoreFacility(facility, recalls, projects) {
+  const reasons = []
+  let score = 20
+  const employeeCount = Number(facility.employee_count || 0)
+  const name = normalizeText(facility.name)
+  const state = normalizeText(facility.state)
+
+  if (employeeCount >= 1000) {
+    score += 24
+    reasons.push('1,000+ employees')
+  } else if (employeeCount >= 500) {
+    score += 18
+    reasons.push('500+ employees')
+  } else if (employeeCount >= 200) {
+    score += 11
+    reasons.push('200+ employees')
+  }
+
+  if (facility.inTerritory) {
+    score += 12
+    reasons.push('inside your territory')
+  }
+
+  if (facility.favorite) {
+    score += 8
+    reasons.push('saved as a favorite')
+  }
+
+  if ((facility.contacts || []).length >= 2) {
+    score += 7
+    reasons.push('multiple contacts available')
+  }
+
+  const matchingRecalls = recalls.filter(item => {
+    const recallName = normalizeText(item.firm || item.firm_name || item.company)
+    const recallState = normalizeText(item.state)
+    return (
+      (name && recallName && (name.includes(recallName) || recallName.includes(name))) ||
+      (state && recallState && state === recallState)
+    )
+  })
+
+  if (matchingRecalls.length) {
+    const criticalCount = matchingRecalls.filter(item => item.priority === 'Critical').length
+    const highCount = matchingRecalls.filter(item => item.priority === 'High').length
+    score += Math.min(30, matchingRecalls.length * 7 + criticalCount * 8 + highCount * 4)
+    reasons.push(`${matchingRecalls.length} recall signal${matchingRecalls.length === 1 ? '' : 's'}`)
+  }
+
+  const matchingProjects = projects.filter(item => {
+    const projectName = normalizeText(item.title || item.company)
+    const projectState = normalizeText(item.state)
+    return (
+      (name && projectName && (name.includes(projectName) || projectName.includes(name))) ||
+      (state && projectState && state === projectState)
+    )
+  })
+
+  if (matchingProjects.length) {
+    score += Math.min(20, matchingProjects.length * 8)
+    reasons.push(`${matchingProjects.length} construction signal${matchingProjects.length === 1 ? '' : 's'}`)
+  }
+
+  return {
+    score: Math.min(100, Math.round(score)),
+    reasons: reasons.slice(0, 4),
+  }
+}
+
+function facilityIcon(priority, inRoute, favorite, inTerritory, opportunityScore) {
+  const normalized = String(priority || '').toLowerCase()
+  const color = opportunityScore >= 80
+    ? '#ff5d73'
+    : opportunityScore >= 65
+      ? '#ff9f43'
+      : favorite
+        ? '#d6b35a'
+        : inTerritory
+          ? '#9b87f5'
+          : normalized === 'critical'
+            ? '#ff5d73'
+            : normalized === 'high'
+              ? '#ff9f43'
+              : '#39d98a'
+
+  return L.divIcon({
+    className: 'intel-marker-shell',
+    html: `<span class="intel-marker ${inRoute ? 'is-route' : ''} ${favorite ? 'is-favorite' : ''} ${inTerritory ? 'is-territory' : ''}" style="--marker-color:${color}">${favorite ? '★' : ''}</span>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+    popupAnchor: [0, -15],
+  })
+}
+
 export default function FacilityMap({
   onOpenFacility,
   onAddToRoute,
@@ -187,6 +260,7 @@ export default function FacilityMap({
   const [territoryStates, setTerritoryStates] = useState(() => readStoredSet(TERRITORY_STORAGE_KEY))
   const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [territoryOnly, setTerritoryOnly] = useState(false)
+  const [minimumScore, setMinimumScore] = useState(0)
   const [search, setSearch] = useState('')
   const [stateFilter, setStateFilter] = useState('')
   const [userLocation, setUserLocation] = useState(null)
@@ -274,15 +348,16 @@ export default function FacilityMap({
       const distance = userLocation
         ? distanceInMiles(userLocation.lat, userLocation.lng, coordinates[0], coordinates[1])
         : null
-      return {
+      const enriched = {
         ...facility,
         coordinates,
         distance,
         favorite: favoriteIds.has(String(facility.id)),
         inTerritory: territoryStates.has(String(facility.state || '')),
       }
+      return { ...enriched, opportunity: scoreFacility(enriched, recalls, projects) }
     })
-    .filter(Boolean), [facilities, favoriteIds, territoryStates, userLocation])
+    .filter(Boolean), [facilities, favoriteIds, projects, recalls, territoryStates, userLocation])
 
   const visibleFacilities = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -302,10 +377,18 @@ export default function FacilityMap({
         (!stateFilter || facility.state === stateFilter) &&
         (!favoritesOnly || facility.favorite) &&
         (!territoryOnly || facility.inTerritory) &&
+        facility.opportunity.score >= minimumScore &&
         (!nearbyOnly || (facility.distance !== null && facility.distance <= nearbyRadius))
       )
     })
-  }, [favoritesOnly, mappedFacilities, nearbyOnly, nearbyRadius, search, stateFilter, territoryOnly])
+  }, [favoritesOnly, mappedFacilities, minimumScore, nearbyOnly, nearbyRadius, search, stateFilter, territoryOnly])
+
+  const topOpportunities = useMemo(
+    () => [...mappedFacilities]
+      .sort((a, b) => b.opportunity.score - a.opportunity.score)
+      .slice(0, 10),
+    [mappedFacilities]
+  )
 
   const mappedRecalls = useMemo(
     () => recalls
@@ -330,6 +413,7 @@ export default function FacilityMap({
   const territoryEmployeeCount = mappedFacilities
     .filter(item => item.inTerritory)
     .reduce((total, item) => total + Number(item.employee_count || 0), 0)
+  const highValueCount = mappedFacilities.filter(item => item.opportunity.score >= 70).length
 
   const pointsForBounds = useMemo(() => {
     const points = []
@@ -399,6 +483,7 @@ export default function FacilityMap({
 
       <div className="facility-map-stats">
         <div><span>Mapped facilities</span><strong>{visibleFacilities.length}</strong></div>
+        <div><span>High-value targets</span><strong>{highValueCount}</strong></div>
         <div><span>My territory</span><strong>{territoryFacilityCount}</strong></div>
         <div><span>Territory employees</span><strong>{territoryEmployeeCount.toLocaleString()}</strong></div>
         <div><span>Favorite facilities</span><strong>{favoriteIds.size}</strong></div>
@@ -420,9 +505,12 @@ export default function FacilityMap({
           </select>
         </label>
         <label>
-          Nearby radius
-          <select value={nearbyRadius} onChange={event => setNearbyRadius(Number(event.target.value))}>
-            {[10, 25, 50, 100, 250].map(value => <option key={value} value={value}>{value} miles</option>)}
+          Minimum score
+          <select value={minimumScore} onChange={event => setMinimumScore(Number(event.target.value))}>
+            <option value={0}>All scores</option>
+            <option value={50}>50+</option>
+            <option value={65}>65+</option>
+            <option value={80}>80+</option>
           </select>
         </label>
         <button type="button" className={territoryOnly ? 'is-active' : ''} onClick={() => setTerritoryOnly(current => !current)}>
@@ -435,6 +523,29 @@ export default function FacilityMap({
           {locating ? 'Locating...' : nearbyOnly ? 'Show nationwide' : 'Find nearby'}
         </button>
       </div>
+
+      <section className="facility-map-opportunities">
+        <div className="facility-map-opportunities__heading">
+          <div>
+            <span className="facility-map-kicker">Explainable scoring</span>
+            <h3>Top opportunity targets</h3>
+          </div>
+          <small>Scores combine plant size, territory fit, recalls, construction signals, favorites, and contact depth.</small>
+        </div>
+        <div className="facility-map-opportunity-list">
+          {topOpportunities.map((facility, index) => (
+            <button type="button" key={facility.id} onClick={() => onOpenFacility?.(facility)}>
+              <span className="facility-map-opportunity-rank">{index + 1}</span>
+              <span className="facility-map-opportunity-name">
+                <strong>{facility.name}</strong>
+                <small>{[facility.city, facility.state].filter(Boolean).join(', ') || 'Location unavailable'}</small>
+              </span>
+              <span className="facility-map-opportunity-reason">{facility.opportunity.reasons[0] || 'Baseline facility signal'}</span>
+              <span className="facility-map-opportunity-score">{facility.opportunity.score}</span>
+            </button>
+          ))}
+        </div>
+      </section>
 
       <div className="facility-map-layout">
         <aside className="facility-map-layers">
@@ -455,12 +566,7 @@ export default function FacilityMap({
             <span className="facility-map-kicker">Territory states</span>
             <div>
               {states.map(state => (
-                <button
-                  type="button"
-                  key={state}
-                  className={territoryStates.has(state) ? 'is-active' : ''}
-                  onClick={() => toggleTerritoryState(state)}
-                >
+                <button type="button" key={state} className={territoryStates.has(state) ? 'is-active' : ''} onClick={() => toggleTerritoryState(state)}>
                   {state}
                 </button>
               ))}
@@ -497,7 +603,8 @@ export default function FacilityMap({
                         facility.priority,
                         routeIds.has(String(facility.id)),
                         facility.favorite,
-                        facility.inTerritory
+                        facility.inTerritory,
+                        facility.opportunity.score
                       )}
                     >
                       <Popup>
@@ -507,6 +614,10 @@ export default function FacilityMap({
                           </span>
                           <h3>{facility.name}</h3>
                           <p>{[facility.address, facility.city, facility.state].filter(Boolean).join(', ')}</p>
+                          <p><strong>Opportunity score:</strong> {facility.opportunity.score}/100</p>
+                          {facility.opportunity.reasons.length > 0 && (
+                            <ul>{facility.opportunity.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
+                          )}
                           {facility.employee_count && <p><strong>Employees:</strong> {Number(facility.employee_count).toLocaleString()}</p>}
                           <div className="facility-map-popup__actions">
                             <button type="button" onClick={() => toggleTerritoryState(facility.state)}>
