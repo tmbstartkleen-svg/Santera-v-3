@@ -1,0 +1,281 @@
+.santera-copilot-launcher {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1200;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid rgba(82, 209, 143, 0.42);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(18, 34, 30, 0.98), rgba(10, 18, 17, 0.98));
+  color: #f4fff8;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.santera-copilot-launcher:hover {
+  transform: translateY(-1px);
+  border-color: rgba(82, 209, 143, 0.72);
+}
+
+.santera-copilot-launcher kbd {
+  padding: 4px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.68);
+  font: inherit;
+  font-size: 11px;
+}
+
+.santera-copilot-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  display: grid;
+  place-items: start center;
+  padding: min(12vh, 96px) 20px 30px;
+  overflow-y: auto;
+  background: rgba(2, 7, 7, 0.76);
+  backdrop-filter: blur(14px);
+}
+
+.santera-copilot {
+  width: min(820px, 100%);
+  max-height: min(78vh, 760px);
+  overflow: hidden;
+  border: 1px solid rgba(82, 209, 143, 0.22);
+  border-radius: 22px;
+  background: linear-gradient(180deg, #101d1b 0%, #091211 100%);
+  color: #f4fff8;
+  box-shadow: 0 32px 100px rgba(0, 0, 0, 0.58);
+}
+
+.santera-copilot__header,
+.santera-copilot__form,
+.santera-copilot__summary {
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+.santera-copilot__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 22px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.santera-copilot__header div {
+  display: grid;
+  gap: 5px;
+}
+
+.santera-copilot__header span,
+.santera-copilot__summary > span,
+.santera-copilot__examples > span {
+  color: #65d99a;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+}
+
+.santera-copilot__header strong {
+  font-size: 20px;
+}
+
+.santera-copilot__header > button {
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff;
+  cursor: pointer;
+  font-size: 24px;
+}
+
+.santera-copilot__form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  padding-top: 20px;
+  padding-bottom: 18px;
+}
+
+.santera-copilot__form input {
+  min-width: 0;
+  height: 52px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 13px;
+  outline: none;
+  background: rgba(255, 255, 255, 0.045);
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+}
+
+.santera-copilot__form input:focus {
+  border-color: rgba(82, 209, 143, 0.72);
+  box-shadow: 0 0 0 3px rgba(82, 209, 143, 0.1);
+}
+
+.santera-copilot__form button {
+  padding: 0 20px;
+  border: 0;
+  border-radius: 13px;
+  background: #52d18f;
+  color: #07100d;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+}
+
+.santera-copilot__examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 0 24px 26px;
+}
+
+.santera-copilot__examples > span {
+  width: 100%;
+  margin-bottom: 2px;
+}
+
+.santera-copilot__examples button {
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  color: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  text-align: left;
+}
+
+.santera-copilot__examples button:hover {
+  border-color: rgba(82, 209, 143, 0.45);
+  color: #fff;
+}
+
+.santera-copilot__response {
+  overflow-y: auto;
+  max-height: calc(min(78vh, 760px) - 164px);
+  padding-bottom: 20px;
+}
+
+.santera-copilot__summary {
+  padding-top: 2px;
+  padding-bottom: 16px;
+}
+
+.santera-copilot__summary h3 {
+  margin: 7px 0 5px;
+  font-size: 22px;
+}
+
+.santera-copilot__summary p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.64);
+  line-height: 1.55;
+}
+
+.santera-copilot__results {
+  display: grid;
+  gap: 8px;
+  padding: 0 18px;
+}
+
+.santera-copilot__results > button {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  color: #fff;
+  cursor: pointer;
+  text-align: left;
+}
+
+.santera-copilot__results > button:hover {
+  border-color: rgba(82, 209, 143, 0.4);
+  background: rgba(82, 209, 143, 0.055);
+}
+
+.santera-copilot__results b,
+.santera-copilot__results em {
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(82, 209, 143, 0.1);
+  color: #74e4a8;
+  font-style: normal;
+  font-size: 12px;
+}
+
+.santera-copilot__results span {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.santera-copilot__results strong,
+.santera-copilot__results small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.santera-copilot__results small {
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.santera-copilot__empty {
+  padding: 28px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  color: rgba(255, 255, 255, 0.6);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .santera-copilot-launcher {
+    right: 14px;
+    bottom: 14px;
+  }
+
+  .santera-copilot-backdrop {
+    align-items: stretch;
+    padding: 10px;
+  }
+
+  .santera-copilot {
+    max-height: calc(100vh - 20px);
+    border-radius: 16px;
+  }
+
+  .santera-copilot__form {
+    grid-template-columns: 1fr;
+  }
+
+  .santera-copilot__form button {
+    height: 46px;
+  }
+
+  .santera-copilot__results > button {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+  }
+}
