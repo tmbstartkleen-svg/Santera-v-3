@@ -19,8 +19,8 @@ CREATE TABLE IF NOT EXISTS facilities (
   notes TEXT DEFAULT '',
   source_url TEXT DEFAULT '',
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
+  updated_at TEXT NOT NULL,
+  employee_count INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS contacts (
   id TEXT PRIMARY KEY,
   facility_id TEXT NOT NULL,

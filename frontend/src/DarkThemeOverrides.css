@@ -1,0 +1,313 @@
+/* Build 16.4 - unified dark command-center theme.
+   Keeps the full desktop sidebar visible and removes isolated white panels. */
+
+:root {
+  --sk-canvas: #06110d;
+  --sk-sidebar: #06140f;
+  --sk-surface: #0b2119;
+  --sk-surface-2: #0f2a20;
+  --sk-surface-3: #123329;
+  --sk-border: rgba(148, 210, 184, 0.14);
+  --sk-border-strong: rgba(94, 227, 173, 0.28);
+  --sk-text: #eef8f4;
+  --sk-text-soft: #b4c9c0;
+  --sk-muted: #819b90;
+  --sk-accent: #5ee3ad;
+  --sk-accent-strong: #20b98d;
+}
+
+/* Desktop navigation must remain visible on every workspace. */
+@media (min-width: 801px) {
+  .app-shell {
+    display: block !important;
+  }
+
+  .sidebar {
+    position: fixed !important;
+    inset: 0 auto 0 0;
+    z-index: 1000;
+    width: 242px;
+    min-height: 100vh;
+    overflow-y: auto;
+    background: linear-gradient(180deg, #06150f 0%, #04100c 100%) !important;
+    border-right: 1px solid var(--sk-border) !important;
+  }
+
+  .app-shell > main,
+  .app-shell main {
+    width: auto;
+    margin-left: 242px !important;
+  }
+}
+
+/* Shared dark surfaces */
+.geocoding-panel,
+.automation-loading,
+.automation-error,
+.automation-metrics article,
+.automation-panel,
+.facility-map-page .facility-map-hero,
+.facility-map-page .facility-map-stat,
+.facility-map-page .facility-map-controls,
+.facility-map-page .facility-map-legend,
+.facility-map-page .facility-map-shell,
+.facility-map-page .facility-map-list,
+.facility-map-page .facility-map-empty,
+.facility-workspace,
+.workspace-score,
+.command-metric,
+.workspace-tabs,
+.workspace-panel,
+.workspace-details div,
+.signal-cards article,
+.notes-list article,
+.workspace-empty,
+.answer-card,
+.citation-list span,
+.assistant-prompts button {
+  color: var(--sk-text) !important;
+  background: linear-gradient(145deg, rgba(16, 43, 33, .97), rgba(8, 27, 20, .97)) !important;
+  border-color: var(--sk-border) !important;
+  box-shadow: 0 18px 55px rgba(0, 0, 0, .2) !important;
+}
+
+/* Automation page */
+.automation-page,
+.automation-page h2,
+.automation-page h3,
+.automation-page h4,
+.automation-page strong {
+  color: var(--sk-text);
+}
+
+.automation-metrics span,
+.automation-panel p,
+.automation-panel small,
+.panel-heading > span,
+.workflow-row p,
+.run-row p,
+.run-row time,
+.integration-row small,
+.empty-copy {
+  color: var(--sk-text-soft) !important;
+}
+
+.workflow-row,
+.run-row,
+.integration-row {
+  border-color: var(--sk-border) !important;
+}
+
+.workflow-actions .secondary,
+.assistant-prompts button {
+  color: var(--sk-text) !important;
+  background: rgba(255, 255, 255, .055) !important;
+  border: 1px solid var(--sk-border) !important;
+}
+
+.assistant-panel textarea,
+.automation-page input,
+.automation-page select {
+  color: var(--sk-text) !important;
+  background: #071913 !important;
+  border-color: var(--sk-border-strong) !important;
+}
+
+.assistant-panel textarea::placeholder,
+.automation-page input::placeholder {
+  color: var(--sk-muted) !important;
+}
+
+.answer-card p {
+  color: var(--sk-text-soft) !important;
+}
+
+/* Geocoding panel */
+.geocoding-panel h2,
+.geocoding-panel strong,
+.geocoding-progress__labels,
+.geocoding-progress__labels span,
+.geocoding-stat strong {
+  color: var(--sk-text) !important;
+}
+
+.geocoding-panel p,
+.geocoding-panel span,
+.geocoding-panel small,
+.geocoding-panel__eyebrow,
+.geocoding-summary span,
+.geocoding-results article span,
+.geocoding-results article small,
+.geocoding-panel__empty {
+  color: var(--sk-text-soft) !important;
+}
+
+.geocoding-stat {
+  background: rgba(255, 255, 255, .035) !important;
+  border: 1px solid var(--sk-border) !important;
+}
+
+.geocoding-panel input,
+.geocoding-panel select,
+.geocoding-panel button:not(.primary):not(.danger) {
+  color: var(--sk-text) !important;
+  background: rgba(255, 255, 255, .045) !important;
+  border-color: var(--sk-border) !important;
+}
+
+.geocoding-progress__track {
+  background: rgba(255, 255, 255, .08) !important;
+}
+
+.geocoding-results article {
+  border-color: var(--sk-border) !important;
+}
+
+/* Facility map page - keep map tiles untouched, darken chrome only. */
+.facility-map-page,
+.facility-map-page h1,
+.facility-map-page h2,
+.facility-map-page h3,
+.facility-map-page strong,
+.facility-map-page label {
+  color: var(--sk-text) !important;
+}
+
+.facility-map-page p,
+.facility-map-page span,
+.facility-map-page small {
+  color: var(--sk-text-soft);
+}
+
+.facility-map-page input,
+.facility-map-page select,
+.facility-map-page button:not(.leaflet-control-zoom-in):not(.leaflet-control-zoom-out) {
+  color: var(--sk-text) !important;
+  background: rgba(255, 255, 255, .05) !important;
+  border-color: var(--sk-border) !important;
+}
+
+.facility-map-page input::placeholder {
+  color: var(--sk-muted) !important;
+}
+
+.facility-map-page button.primary,
+.facility-map-page .primary,
+.facility-map-page .find-nearby-button {
+  color: #042016 !important;
+  background: linear-gradient(135deg, #86efac, #2dd4bf) !important;
+  border-color: transparent !important;
+}
+
+/* Facility workspace / drawer */
+.facility-workspace-overlay {
+  background: rgba(1, 8, 6, .82) !important;
+}
+
+.facility-workspace {
+  background: #07150f !important;
+}
+
+.workspace-header {
+  background: linear-gradient(135deg, #08251d, #0c4b3c) !important;
+}
+
+.workspace-command-strip {
+  background: var(--sk-border) !important;
+  border-color: var(--sk-border) !important;
+}
+
+.workspace-score-ring {
+  background: conic-gradient(var(--sk-accent-strong) var(--score), rgba(255,255,255,.09) 0) !important;
+}
+
+.workspace-score-ring::after {
+  background: var(--sk-surface) !important;
+}
+
+.workspace-score span,
+.command-metric span,
+.workspace-panel-heading > span,
+.workspace-details dt,
+.contact-card p,
+.record-card p,
+.task-row p,
+.unified-timeline p,
+.notes-list small,
+.timeline-meta time,
+.unified-timeline small,
+.signal-cards span,
+.signal-cards small {
+  color: var(--sk-text-soft) !important;
+}
+
+.workspace-tab {
+  color: var(--sk-text-soft) !important;
+}
+
+.workspace-tab.active {
+  color: var(--sk-accent) !important;
+}
+
+.workspace-tab b,
+.workspace-pill {
+  background: rgba(255, 255, 255, .07) !important;
+  color: var(--sk-text-soft) !important;
+}
+
+.workspace-form input,
+.workspace-form select,
+.workspace-form textarea,
+.task-check {
+  color: var(--sk-text) !important;
+  background: #071913 !important;
+  border-color: var(--sk-border) !important;
+}
+
+.contact-card,
+.record-card,
+.task-row,
+.health-list div,
+.reason-list div {
+  border-color: var(--sk-border) !important;
+}
+
+.workspace-content {
+  background: radial-gradient(circle at 100% 0, rgba(45, 212, 191, .06), transparent 28%), #07150f !important;
+}
+
+.recommendation-panel {
+  background: linear-gradient(140deg, #0b6f58, #159a7b) !important;
+}
+
+.recommendation-panel .workspace-button {
+  color: #075542 !important;
+  background: #f3fffb !important;
+}
+
+/* Preserve readable status colors on dark surfaces. */
+.status-pill,
+.workspace-pill {
+  box-shadow: none !important;
+}
+
+/* Mobile keeps the existing horizontal navigation instead of hiding it. */
+@media (max-width: 800px) {
+  .app-shell {
+    display: block !important;
+  }
+
+  .sidebar {
+    position: sticky !important;
+    top: 0;
+    z-index: 1000;
+    width: 100%;
+    min-height: auto;
+    background: rgba(4, 16, 12, .97) !important;
+  }
+
+  .app-shell > main,
+  .app-shell main {
+    margin-left: 0 !important;
+  }
+}

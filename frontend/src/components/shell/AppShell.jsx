@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import './AppShell.css'
 
 const NAV_ITEMS = [
-  ['dashboard', 'Executive Overview', 'home'],
+  ['dashboard', 'Home', 'home'],
   ['map', 'GIS Intelligence', 'map'],
-  ['facilities', 'Facilities', 'building'],
+  ['facilities', 'Plants', 'building'],
   ['crm', 'CRM', 'users'],
   ['route', 'Route Center', 'route'],
   ['territories', 'Territories', 'layers'],
@@ -136,8 +136,28 @@ export default function AppShell({
         </nav>
 
         <div className="cc-sidebar__footer">
-          <div className="cc-system-status"><span /> <b>Cloudflare D1</b><small>Connected</small></div>
-          <button type="button" className="cc-collapse" onClick={() => setCollapsed(value => !value)}>{collapsed ? '→' : '←'}<span>{collapsed ? 'Expand' : 'Collapse'}</span></button>
+          <div className="cc-footer-brand">
+            <div className="cc-footer-brand__icon" aria-hidden="true">
+              <svg
+                width="25"
+                height="25"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M7 17a4 4 0 1 1 1.3-7.8A5.5 5.5 0 0 1 19 11a3.5 3.5 0 0 1-.5 7H7" />
+                <path d="m8 16 2-2 2 2 4-4" />
+              </svg>
+            </div>
+
+            <div className="cc-footer-brand__copy">
+              <strong>Santera</strong>
+              <small>v1.0.0</small>
+            </div>
+          </div>
         </div>
       </aside>
 
@@ -162,7 +182,13 @@ export default function AppShell({
             )}
             {onRefresh && <button className="cc-refresh" type="button" onClick={onRefresh} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh'}</button>}
             <button className="cc-icon-button" type="button" aria-label="Notifications"><Icon name="bell" /><span className="cc-notification-dot" /></button>
-            <button className="cc-profile" type="button" aria-label="User profile"><span>TB</span><div><strong>Tim Blevins</strong><small>Executive</small></div></button>
+            <button className="cc-profile" type="button" aria-label="User profile">
+              <span>TB</span>
+              <div>
+                <strong>Travis Blevins</strong>
+                <small>Regional Manager</small>
+              </div>
+            </button>
           </div>
         </header>
 

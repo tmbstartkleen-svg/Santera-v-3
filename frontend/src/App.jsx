@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import './App.css'
+import './DarkThemeOverrides.css'
+import AppShell from './components/shell/AppShell'
 import FacilityDrawer from './components/FacilityDrawer'
 import FacilityMap from './components/FacilityMap'
 import RoutePlanner from './components/RoutePlanner'
@@ -702,40 +704,22 @@ export default function App() {
   }[view]
 
   return (
-    <div className="app-shell">
-      <Sidebar view={view} setView={setView} />
-
-      <main>
-        <header className="topbar">
-          <div>
-            <p className="eyebrow">
-              FOOD MANUFACTURING PROSPECTING
-            </p>
-            <h1>{pageTitle}</h1>
-          </div>
-
-          <div className="top-actions">
-            <button className="command-trigger" type="button" onClick={() => setProductivityOpen(true)} aria-label="Open global command center">
-              <span>Search or run a command</span><kbd>⌘K</kbd>
-            </button>
-
-            <input
-              value={search}
-              onChange={event => setSearch(event.target.value)}
-              placeholder="Filter this workspace..."
-            />
-
-            <Button
-              className="primary-button"
-              onClick={refreshIntelligence}
-              disabled={syncing}
-            >
-              {syncing ? 'Synchronizing…' : 'Refresh intelligence'}
-            </Button>
-            <ThemeToggle />
-          </div>
-        </header>
-
+    <>
+      <AppShell
+        view={view}
+        setView={nextView => {
+          setView(nextView)
+          setSearch('')
+        }}
+        title={pageTitle}
+        eyebrow="FOOD MANUFACTURING PROSPECTING"
+        search={search}
+        setSearch={setSearch}
+        onRefresh={refreshIntelligence}
+        refreshing={syncing}
+        routeCount={routeFacilities.length}
+        facilityCount={facilities.length}
+      >
         {error && <div className="error-banner">{error}</div>}
 
         {loading ? (
@@ -803,7 +787,7 @@ export default function App() {
             )}
           </>
         )}
-      </main>
+      </AppShell>
 
       <ProductivityCenter
         open={productivityOpen}
@@ -831,6 +815,6 @@ export default function App() {
           )}
         />
       )}
-    </div>
+    </>
   )
 }
