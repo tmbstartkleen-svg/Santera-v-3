@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  CircleMarker,
   MapContainer,
   Marker,
+  Polyline,
   Popup,
   TileLayer,
   useMap,
@@ -10,4 +12,478 @@ import MarkerClusterGroup from 'react-leaflet-cluster'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import 'react-leaflet-cluster/dist/assets/MarkerCluster.css'
-import 'react
+import 'react-leaflet-cluster/dist/assets/MarkerCluster.Default.css'
+import './FacilityMap.css'
+
+const DEFAULT_CENTER = [39.8283, -98.5795]
+const DEFAULT_NEARBY_RADIUS_MILES = 100
+
+const LAYER_CONFIG = {
+  facilities: { label: 'Facilities', color: '#39d98a' },
+  fda: { label: 'FDA recalls', color: '#ff5d73' },
+  usda: { label: 'USDA recalls', color: '#ff9f43' },
+  construction: { label: 'Construction', color: '#5aa9ff' },
+  route: { label: 'Current route', color: '#d6b35a' },
+}
+
+function numberOrNull(value) {
+  if (value === null || value === undefined || value === '') return null
+  const number = Number(value)
+  return Number.isFinite(number) ? number : null
+}
+
+function coordinatesFor(item) {
+  const lat = numberOrNull(
+    item?.lat ?? item?.latitude ?? item?.location_lat ?? item?.geocode_lat
+  )
+  const lng = numberOrNull(
+    item?.lng ??
+      item?.lon ??
+      item?.longitude ??
+      item?.location_lng ??
+      item?.location_lon ??
+      item?.geocode_lng
+  )
+
+  if (lat === null || lng === null) return null
+  if (lat < 18 || lat > 72 || lng < -180 || lng > -60) return null
+  return [lat, lng]
+}
+
+function normalizeText(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
+function facilityMatch(item, facilities) {
+  const direct = coordinatesFor(item)
+  if (direct) return direct
+
+  const names = [
+    item?.firm,
+    item?.firm_name,
+    item?.facility_name,
+    item?.company,
+    item?.title,
+  ]
+    .map(normalizeText)
+    .filter(Boolean)
+
+  const city = normalizeText(item?.city)
+  const state = normalizeText(item?.state)
+
+  const match = facilities.find(facility => {
+    const facilityName = normalizeText(
+      facility.name || facility.facility_name || facility.company
+    )
+    const nameMatch = names.some(
+      name => facilityName.includes(name) || name.includes(facilityName)
+    )
+    const cityMatch = !city || normalizeText(facility.city) === city
+    const stateMatch = !state || normalizeText(facility.state) === state
+    return nameMatch && cityMatch && stateMatch
+  })
+
+  return coordinatesFor(match)
+}
+
+function distanceInMiles(lat1, lng1, lat2, lng2) {
+  const earthRadiusMiles = 3958.8
+  const toRadians = degrees => (degrees * Math.PI) / 180
+  const latitudeDifference = toRadians(lat2 - lat1)
+  const longitudeDifference = toRadians(lng2 - lng1)
+  const a =
+    Math.sin(latitudeDifference / 2) ** 2 +
+    Math.cos(toRadians(lat1)) *
+      Math.cos(toRadians(lat2)) *
+      Math.sin(longitudeDifference / 2) ** 2
+
+  return earthRadiusMiles * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+function FitBounds({ points }) {
+  const map = useMap()
+
+  useEffect(() => {
+    if (!points.length) {
+      map.setView(DEFAULT_CENTER, 4)
+      return
+    }
+
+    map.fitBounds(L.latLngBounds(points), {
+      padding: [42, 42],
+      maxZoom: 10,
+    })
+  }, [map, points])
+
+  return null
+}
+
+function facilityIcon(priority, inRoute) {
+  const normalized = String(priority || '').toLowerCase()
+  const color = normalized === 'critical'
+    ? '#ff5d73'
+    : normalized === 'high'
+      ? '#ff9f43'
+      : '#39d98a'
+
+  return L.divIcon({
+    className: 'intel-marker-shell',
+    html: `<span class="intel-marker ${inRoute ? 'is-route' : ''}" style="--marker-color:${color}"></span>`,
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
+    popupAnchor: [0, -13],
+  })
+}
+
+function formatDate(value) {
+  if (!value) return 'Date unavailable'
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime())
+    ? String(value)
+    : parsed.toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      })
+}
+
+function sourceUrl(item) {
+  return item?.url || item?.source_url || item?.link || ''
+}
+
+export default function FacilityMap({
+  onOpenFacility,
+  onAddToRoute,
+  routeFacilities = [],
+  recalls = [],
+  projects = [],
+}) {
+  const [facilities, setFacilities] = useState([])
+  const [search, setSearch] = useState('')
+  const [stateFilter, setStateFilter] = useState('')
+  const [userLocation, setUserLocation] = useState(null)
+  const [nearbyOnly, setNearbyOnly] = useState(false)
+  const [nearbyRadius, setNearbyRadius] = useState(DEFAULT_NEARBY_RADIUS_MILES)
+  const [locating, setLocating] = useState(false)
+  const [error, setError] = useState('')
+  const [layers, setLayers] = useState({
+    facilities: true,
+    fda: true,
+    usda: true,
+    construction: true,
+    route: true,
+  })
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadFacilities() {
+      try {
+        const response = await fetch('/api/facilities?mapped=1')
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || 'Could not load facilities.')
+        if (!cancelled) setFacilities(data.facilities || [])
+      } catch (requestError) {
+        if (!cancelled) setError(requestError.message)
+      }
+    }
+
+    loadFacilities()
+    return () => { cancelled = true }
+  }, [])
+
+  const states = useMemo(
+    () => [...new Set(facilities.map(item => item.state).filter(Boolean))].sort(),
+    [facilities]
+  )
+
+  const routeIds = useMemo(
+    () => new Set(routeFacilities.map(item => String(item.id))),
+    [routeFacilities]
+  )
+
+  const visibleFacilities = useMemo(() => {
+    const query = search.trim().toLowerCase()
+
+    return facilities
+      .map(facility => {
+        const coordinates = coordinatesFor(facility)
+        if (!coordinates) return null
+
+        const distance = userLocation
+          ? distanceInMiles(
+              userLocation.lat,
+              userLocation.lng,
+              coordinates[0],
+              coordinates[1]
+            )
+          : null
+
+        return { ...facility, coordinates, distance }
+      })
+      .filter(Boolean)
+      .filter(facility => {
+        const searchable = [
+          facility.name,
+          facility.parent,
+          facility.address,
+          facility.city,
+          facility.state,
+          facility.products,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+
+        return (
+          (!query || searchable.includes(query)) &&
+          (!stateFilter || facility.state === stateFilter) &&
+          (!nearbyOnly || (facility.distance !== null && facility.distance <= nearbyRadius))
+        )
+      })
+  }, [facilities, nearbyOnly, nearbyRadius, search, stateFilter, userLocation])
+
+  const mappedRecalls = useMemo(
+    () => recalls
+      .map(recall => ({ ...recall, coordinates: facilityMatch(recall, facilities) }))
+      .filter(recall => recall.coordinates),
+    [facilities, recalls]
+  )
+
+  const mappedProjects = useMemo(
+    () => projects
+      .map(project => ({ ...project, coordinates: facilityMatch(project, facilities) }))
+      .filter(project => project.coordinates),
+    [facilities, projects]
+  )
+
+  const routePoints = useMemo(
+    () => routeFacilities.map(coordinatesFor).filter(Boolean),
+    [routeFacilities]
+  )
+
+  const pointsForBounds = useMemo(() => {
+    const points = []
+    if (layers.facilities) points.push(...visibleFacilities.map(item => item.coordinates))
+    if (layers.fda) points.push(...mappedRecalls.filter(item => item.source === 'FDA').map(item => item.coordinates))
+    if (layers.usda) points.push(...mappedRecalls.filter(item => item.source === 'USDA').map(item => item.coordinates))
+    if (layers.construction) points.push(...mappedProjects.map(item => item.coordinates))
+    return points
+  }, [layers, mappedProjects, mappedRecalls, visibleFacilities])
+
+  function toggleLayer(layer) {
+    setLayers(current => ({ ...current, [layer]: !current[layer] }))
+  }
+
+  function findNearbyFacilities() {
+    if (!navigator.geolocation) {
+      setError('Location services are not supported by this browser.')
+      return
+    }
+
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        setUserLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        })
+        setNearbyOnly(true)
+        setLocating(false)
+      },
+      () => {
+        setError('Your location could not be determined.')
+        setLocating(false)
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 }
+    )
+  }
+
+  const fdaCount = mappedRecalls.filter(item => item.source === 'FDA').length
+  const usdaCount = mappedRecalls.filter(item => item.source === 'USDA').length
+
+  return (
+    <section className="facility-map-page">
+      <header className="facility-map-hero">
+        <div>
+          <p className="facility-map-page__eyebrow">Executive intelligence map</p>
+          <h2>National Opportunity Command Center</h2>
+          <p>
+            View facilities, live recall signals, construction opportunities, and
+            your active route in one operational map.
+          </p>
+        </div>
+        <div className="facility-map-live"><span /> Live intelligence</div>
+      </header>
+
+      <div className="facility-map-stats">
+        <div><span>Mapped facilities</span><strong>{visibleFacilities.length}</strong></div>
+        <div><span>FDA recall dots</span><strong>{fdaCount}</strong></div>
+        <div><span>USDA recall dots</span><strong>{usdaCount}</strong></div>
+        <div><span>Construction dots</span><strong>{mappedProjects.length}</strong></div>
+      </div>
+
+      <div className="facility-map-toolbar">
+        <label>
+          Search intelligence
+          <input
+            type="search"
+            value={search}
+            onChange={event => setSearch(event.target.value)}
+            placeholder="Facility, city, state, product..."
+          />
+        </label>
+
+        <label>
+          State
+          <select value={stateFilter} onChange={event => setStateFilter(event.target.value)}>
+            <option value="">All states</option>
+            {states.map(state => <option key={state}>{state}</option>)}
+          </select>
+        </label>
+
+        <label>
+          Nearby radius
+          <select value={nearbyRadius} onChange={event => setNearbyRadius(Number(event.target.value))}>
+            {[10, 25, 50, 100, 250].map(value => (
+              <option key={value} value={value}>{value} miles</option>
+            ))}
+          </select>
+        </label>
+
+        <button type="button" onClick={nearbyOnly ? () => setNearbyOnly(false) : findNearbyFacilities}>
+          {locating ? 'Locating...' : nearbyOnly ? 'Show nationwide' : 'Find nearby'}
+        </button>
+      </div>
+
+      <div className="facility-map-layout">
+        <aside className="facility-map-layers">
+          <div>
+            <span className="facility-map-kicker">Map layers</span>
+            <h3>Intelligence controls</h3>
+          </div>
+
+          {Object.entries(LAYER_CONFIG).map(([key, config]) => (
+            <button
+              type="button"
+              key={key}
+              className={layers[key] ? 'is-active' : ''}
+              onClick={() => toggleLayer(key)}
+            >
+              <span className="facility-map-layer-dot" style={{ background: config.color }} />
+              <span>{config.label}</span>
+              <strong>{layers[key] ? 'On' : 'Off'}</strong>
+            </button>
+          ))}
+
+          <div className="facility-map-coverage">
+            <span>Mapped intelligence</span>
+            <strong>{visibleFacilities.length + mappedRecalls.length + mappedProjects.length}</strong>
+            <small>Clickable records currently plotted</small>
+          </div>
+        </aside>
+
+        <div className="facility-map-shell">
+          {error && <div className="facility-map-page__error">{error}</div>}
+          <MapContainer center={DEFAULT_CENTER} zoom={4} scrollWheelZoom className="facility-map">
+            <TileLayer
+              attribution="&copy; OpenStreetMap contributors"
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            />
+            <FitBounds points={pointsForBounds} />
+
+            {layers.route && routePoints.length > 1 && (
+              <Polyline positions={routePoints} pathOptions={{ color: '#d6b35a', weight: 4, opacity: 0.9 }} />
+            )}
+
+            {layers.facilities && (
+              <MarkerClusterGroup chunkedLoading showCoverageOnHover={false}>
+                {visibleFacilities.map(facility => (
+                  <Marker
+                    key={`facility-${facility.id}`}
+                    position={facility.coordinates}
+                    icon={facilityIcon(facility.priority, routeIds.has(String(facility.id)))}
+                  >
+                    <Popup>
+                      <article className="facility-map-popup">
+                        <span className="facility-map-popup__type">Facility</span>
+                        <h3>{facility.name}</h3>
+                        <p>{[facility.address, facility.city, facility.state].filter(Boolean).join(', ')}</p>
+                        {facility.employee_count && <p><strong>Employees:</strong> {Number(facility.employee_count).toLocaleString()}</p>}
+                        <div className="facility-map-popup__actions">
+                          {onOpenFacility && <button type="button" onClick={() => onOpenFacility(facility)}>Open facility</button>}
+                          {onAddToRoute && (
+                            <button
+                              type="button"
+                              disabled={routeIds.has(String(facility.id))}
+                              onClick={() => onAddToRoute(facility)}
+                            >
+                              {routeIds.has(String(facility.id)) ? 'In route' : 'Add to route'}
+                            </button>
+                          )}
+                          <a
+                            href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(facility.coordinates.join(','))}`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >Directions</a>
+                        </div>
+                      </article>
+                    </Popup>
+                  </Marker>
+                ))}
+              </MarkerClusterGroup>
+            )}
+
+            {mappedRecalls.map(recall => {
+              const source = recall.source === 'USDA' ? 'usda' : 'fda'
+              if (!layers[source]) return null
+              const color = LAYER_CONFIG[source].color
+              return (
+                <CircleMarker
+                  key={`recall-${recall.id}`}
+                  center={recall.coordinates}
+                  radius={recall.priority === 'Critical' ? 10 : 8}
+                  pathOptions={{ color: '#ffffff', weight: 2, fillColor: color, fillOpacity: 0.9 }}
+                >
+                  <Popup>
+                    <article className="facility-map-popup">
+                      <span className={`facility-map-popup__type is-${source}`}>{recall.source} recall</span>
+                      <h3>{recall.firm || recall.firm_name || 'Recall facility'}</h3>
+                      <p><strong>{recall.classification || recall.priority}</strong> · {formatDate(recall.date || recall.report_date)}</p>
+                      <p>{recall.product || recall.title}</p>
+                      <p>{recall.reason || recall.description}</p>
+                      {sourceUrl(recall) && <a className="facility-map-source" href={sourceUrl(recall)} target="_blank" rel="noreferrer">Open official source</a>}
+                    </article>
+                  </Popup>
+                </CircleMarker>
+              )
+            })}
+
+            {layers.construction && mappedProjects.map(project => (
+              <CircleMarker
+                key={`project-${project.id}`}
+                center={project.coordinates}
+                radius={8}
+                pathOptions={{ color: '#ffffff', weight: 2, fillColor: LAYER_CONFIG.construction.color, fillOpacity: 0.9 }}
+              >
+                <Popup>
+                  <article className="facility-map-popup">
+                    <span className="facility-map-popup__type is-construction">Construction</span>
+                    <h3>{project.title}</h3>
+                    <p><strong>{project.stage}</strong> · {formatDate(project.date || project.project_date)}</p>
+                    <p>{project.description}</p>
+                    {sourceUrl(project) && <a className="facility-map-source" href={sourceUrl(project)} target="_blank" rel="noreferrer">Open source article</a>}
+                  </article>
+                </Popup>
+              </CircleMarker>
+            ))}
+          </MapContainer>
+        </div>
+      </div>
+    </section>
+  )
+}
