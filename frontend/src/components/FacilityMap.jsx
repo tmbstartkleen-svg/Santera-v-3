@@ -17,9 +17,11 @@ import './FacilityMap.css'
 
 const DEFAULT_CENTER = [39.8283, -98.5795]
 const DEFAULT_NEARBY_RADIUS_MILES = 100
+const FAVORITES_STORAGE_KEY = 'santera-favorite-facilities'
 
 const LAYER_CONFIG = {
   facilities: { label: 'Facilities', color: '#39d98a' },
+  favorites: { label: 'Favorites', color: '#d6b35a' },
   fda: { label: 'FDA recalls', color: '#ff5d73' },
   usda: { label: 'USDA recalls', color: '#ff9f43' },
   construction: { label: 'Construction', color: '#5aa9ff' },
@@ -101,20 +103,22 @@ function FitBounds({ points }) {
   return null
 }
 
-function facilityIcon(priority, inRoute) {
+function facilityIcon(priority, inRoute, favorite) {
   const normalized = String(priority || '').toLowerCase()
-  const color = normalized === 'critical'
-    ? '#ff5d73'
-    : normalized === 'high'
-      ? '#ff9f43'
-      : '#39d98a'
+  const color = favorite
+    ? '#d6b35a'
+    : normalized === 'critical'
+      ? '#ff5d73'
+      : normalized === 'high'
+        ? '#ff9f43'
+        : '#39d98a'
 
   return L.divIcon({
     className: 'intel-marker-shell',
-    html: `<span class="intel-marker ${inRoute ? 'is-route' : ''}" style="--marker-color:${color}"></span>`,
-    iconSize: [24, 24],
-    iconAnchor: [12, 12],
-    popupAnchor: [0, -13],
+    html: `<span class="intel-marker ${inRoute ? 'is-route' : ''} ${favorite ? 'is-favorite' : ''}" style="--marker-color:${color}">${favorite ? '★' : ''}</span>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+    popupAnchor: [0, -15],
   })
 }
 
@@ -156,6 +160,15 @@ function normalizeProject(row) {
   }
 }
 
+function readFavoriteIds() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(FAVORITES_STORAGE_KEY) || '[]')
+    return new Set(Array.isArray(stored) ? stored.map(String) : [])
+  } catch {
+    return new Set()
+  }
+}
+
 export default function FacilityMap({
   onOpenFacility,
   onAddToRoute,
@@ -166,6 +179,8 @@ export default function FacilityMap({
   const [facilities, setFacilities] = useState([])
   const [liveRecalls, setLiveRecalls] = useState([])
   const [liveProjects, setLiveProjects] = useState([])
+  const [favoriteIds, setFavoriteIds] = useState(readFavoriteIds)
+  const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [search, setSearch] = useState('')
   const [stateFilter, setStateFilter] = useState('')
   const [userLocation, setUserLocation] = useState(null)
@@ -176,11 +191,16 @@ export default function FacilityMap({
   const [error, setError] = useState('')
   const [layers, setLayers] = useState({
     facilities: true,
+    favorites: true,
     fda: true,
     usda: true,
     construction: true,
     route: true,
   })
+
+  useEffect(() => {
+    localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify([...favoriteIds]))
+  }, [favoriteIds])
 
   useEffect(() => {
     let cancelled = false
@@ -246,7 +266,12 @@ export default function FacilityMap({
         const distance = userLocation
           ? distanceInMiles(userLocation.lat, userLocation.lng, coordinates[0], coordinates[1])
           : null
-        return { ...facility, coordinates, distance }
+        return {
+          ...facility,
+          coordinates,
+          distance,
+          favorite: favoriteIds.has(String(facility.id)),
+        }
       })
       .filter(Boolean)
       .filter(facility => {
@@ -262,10 +287,11 @@ export default function FacilityMap({
         return (
           (!query || searchable.includes(query)) &&
           (!stateFilter || facility.state === stateFilter) &&
+          (!favoritesOnly || facility.favorite) &&
           (!nearbyOnly || (facility.distance !== null && facility.distance <= nearbyRadius))
         )
       })
-  }, [facilities, nearbyOnly, nearbyRadius, search, stateFilter, userLocation])
+  }, [facilities, favoriteIds, favoritesOnly, nearbyOnly, nearbyRadius, search, stateFilter, userLocation])
 
   const mappedRecalls = useMemo(
     () => recalls
@@ -288,7 +314,8 @@ export default function FacilityMap({
 
   const pointsForBounds = useMemo(() => {
     const points = []
-    if (layers.facilities) points.push(...visibleFacilities.map(item => item.coordinates))
+    if (layers.facilities) points.push(...visibleFacilities.filter(item => layers.favorites || !item.favorite).map(item => item.coordinates))
+    if (layers.favorites) points.push(...visibleFacilities.filter(item => item.favorite).map(item => item.coordinates))
     if (layers.fda) points.push(...mappedRecalls.filter(item => item.source === 'FDA').map(item => item.coordinates))
     if (layers.usda) points.push(...mappedRecalls.filter(item => item.source === 'USDA').map(item => item.coordinates))
     if (layers.construction) points.push(...mappedProjects.map(item => item.coordinates))
@@ -297,6 +324,15 @@ export default function FacilityMap({
 
   function toggleLayer(layer) {
     setLayers(current => ({ ...current, [layer]: !current[layer] }))
+  }
+
+  function toggleFavorite(facilityId) {
+    const id = String(facilityId)
+    setFavoriteIds(current => {
+      const next = new Set(current)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
   }
 
   function findNearbyFacilities() {
@@ -329,13 +365,14 @@ export default function FacilityMap({
         <div>
           <p className="facility-map-page__eyebrow">Executive intelligence map</p>
           <h2>National Opportunity Command Center</h2>
-          <p>View facilities, live recall signals, construction opportunities, and your active route in one operational map.</p>
+          <p>View facilities, live recall signals, construction opportunities, favorites, and your active route in one operational map.</p>
         </div>
         <div className="facility-map-live"><span /> {loading ? 'Loading intelligence' : 'Live intelligence'}</div>
       </header>
 
       <div className="facility-map-stats">
         <div><span>Mapped facilities</span><strong>{visibleFacilities.length}</strong></div>
+        <div><span>Favorite facilities</span><strong>{favoriteIds.size}</strong></div>
         <div><span>FDA recall dots</span><strong>{fdaCount}</strong></div>
         <div><span>USDA recall dots</span><strong>{usdaCount}</strong></div>
         <div><span>Construction dots</span><strong>{mappedProjects.length}</strong></div>
@@ -359,6 +396,9 @@ export default function FacilityMap({
             {[10, 25, 50, 100, 250].map(value => <option key={value} value={value}>{value} miles</option>)}
           </select>
         </label>
+        <button type="button" className={favoritesOnly ? 'is-active' : ''} onClick={() => setFavoritesOnly(current => !current)}>
+          {favoritesOnly ? 'Showing favorites' : 'Favorites only'}
+        </button>
         <button type="button" onClick={nearbyOnly ? () => setNearbyOnly(false) : findNearbyFacilities}>
           {locating ? 'Locating...' : nearbyOnly ? 'Show nationwide' : 'Find nearby'}
         </button>
@@ -398,27 +438,32 @@ export default function FacilityMap({
 
             {layers.facilities && (
               <MarkerClusterGroup chunkedLoading showCoverageOnHover={false}>
-                {visibleFacilities.map(facility => (
-                  <Marker key={`facility-${facility.id}`} position={facility.coordinates} icon={facilityIcon(facility.priority, routeIds.has(String(facility.id)))}>
-                    <Popup>
-                      <article className="facility-map-popup">
-                        <span className="facility-map-popup__type">Facility</span>
-                        <h3>{facility.name}</h3>
-                        <p>{[facility.address, facility.city, facility.state].filter(Boolean).join(', ')}</p>
-                        {facility.employee_count && <p><strong>Employees:</strong> {Number(facility.employee_count).toLocaleString()}</p>}
-                        <div className="facility-map-popup__actions">
-                          {onOpenFacility && <button type="button" onClick={() => onOpenFacility(facility)}>Open facility</button>}
-                          {onAddToRoute && (
-                            <button type="button" disabled={routeIds.has(String(facility.id))} onClick={() => onAddToRoute(facility)}>
-                              {routeIds.has(String(facility.id)) ? 'In route' : 'Add to route'}
+                {visibleFacilities
+                  .filter(facility => layers.favorites || !facility.favorite)
+                  .map(facility => (
+                    <Marker key={`facility-${facility.id}`} position={facility.coordinates} icon={facilityIcon(facility.priority, routeIds.has(String(facility.id)), facility.favorite)}>
+                      <Popup>
+                        <article className="facility-map-popup">
+                          <span className="facility-map-popup__type">{facility.favorite ? 'Favorite facility' : 'Facility'}</span>
+                          <h3>{facility.name}</h3>
+                          <p>{[facility.address, facility.city, facility.state].filter(Boolean).join(', ')}</p>
+                          {facility.employee_count && <p><strong>Employees:</strong> {Number(facility.employee_count).toLocaleString()}</p>}
+                          <div className="facility-map-popup__actions">
+                            <button type="button" onClick={() => toggleFavorite(facility.id)}>
+                              {facility.favorite ? 'Remove favorite' : 'Add favorite'}
                             </button>
-                          )}
-                          <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(facility.coordinates.join(','))}`} target="_blank" rel="noreferrer">Directions</a>
-                        </div>
-                      </article>
-                    </Popup>
-                  </Marker>
-                ))}
+                            {onOpenFacility && <button type="button" onClick={() => onOpenFacility(facility)}>Open facility</button>}
+                            {onAddToRoute && (
+                              <button type="button" disabled={routeIds.has(String(facility.id))} onClick={() => onAddToRoute(facility)}>
+                                {routeIds.has(String(facility.id)) ? 'In route' : 'Add to route'}
+                              </button>
+                            )}
+                            <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(facility.coordinates.join(','))}`} target="_blank" rel="noreferrer">Directions</a>
+                          </div>
+                        </article>
+                      </Popup>
+                    </Marker>
+                  ))}
               </MarkerClusterGroup>
             )}
 
