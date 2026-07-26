@@ -18,9 +18,11 @@ import './FacilityMap.css'
 const DEFAULT_CENTER = [39.8283, -98.5795]
 const DEFAULT_NEARBY_RADIUS_MILES = 100
 const FAVORITES_STORAGE_KEY = 'santera-favorite-facilities'
+const TERRITORY_STORAGE_KEY = 'santera-territory-states'
 
 const LAYER_CONFIG = {
   facilities: { label: 'Facilities', color: '#39d98a' },
+  territory: { label: 'My Territory', color: '#9b87f5' },
   favorites: { label: 'Favorites', color: '#d6b35a' },
   fda: { label: 'FDA recalls', color: '#ff5d73' },
   usda: { label: 'USDA recalls', color: '#ff9f43' },
@@ -103,19 +105,21 @@ function FitBounds({ points }) {
   return null
 }
 
-function facilityIcon(priority, inRoute, favorite) {
+function facilityIcon(priority, inRoute, favorite, inTerritory) {
   const normalized = String(priority || '').toLowerCase()
   const color = favorite
     ? '#d6b35a'
-    : normalized === 'critical'
-      ? '#ff5d73'
-      : normalized === 'high'
-        ? '#ff9f43'
-        : '#39d98a'
+    : inTerritory
+      ? '#9b87f5'
+      : normalized === 'critical'
+        ? '#ff5d73'
+        : normalized === 'high'
+          ? '#ff9f43'
+          : '#39d98a'
 
   return L.divIcon({
     className: 'intel-marker-shell',
-    html: `<span class="intel-marker ${inRoute ? 'is-route' : ''} ${favorite ? 'is-favorite' : ''}" style="--marker-color:${color}">${favorite ? '★' : ''}</span>`,
+    html: `<span class="intel-marker ${inRoute ? 'is-route' : ''} ${favorite ? 'is-favorite' : ''} ${inTerritory ? 'is-territory' : ''}" style="--marker-color:${color}">${favorite ? '★' : ''}</span>`,
     iconSize: [28, 28],
     iconAnchor: [14, 14],
     popupAnchor: [0, -15],
@@ -160,9 +164,9 @@ function normalizeProject(row) {
   }
 }
 
-function readFavoriteIds() {
+function readStoredSet(key) {
   try {
-    const stored = JSON.parse(localStorage.getItem(FAVORITES_STORAGE_KEY) || '[]')
+    const stored = JSON.parse(localStorage.getItem(key) || '[]')
     return new Set(Array.isArray(stored) ? stored.map(String) : [])
   } catch {
     return new Set()
@@ -179,8 +183,10 @@ export default function FacilityMap({
   const [facilities, setFacilities] = useState([])
   const [liveRecalls, setLiveRecalls] = useState([])
   const [liveProjects, setLiveProjects] = useState([])
-  const [favoriteIds, setFavoriteIds] = useState(readFavoriteIds)
+  const [favoriteIds, setFavoriteIds] = useState(() => readStoredSet(FAVORITES_STORAGE_KEY))
+  const [territoryStates, setTerritoryStates] = useState(() => readStoredSet(TERRITORY_STORAGE_KEY))
   const [favoritesOnly, setFavoritesOnly] = useState(false)
+  const [territoryOnly, setTerritoryOnly] = useState(false)
   const [search, setSearch] = useState('')
   const [stateFilter, setStateFilter] = useState('')
   const [userLocation, setUserLocation] = useState(null)
@@ -191,6 +197,7 @@ export default function FacilityMap({
   const [error, setError] = useState('')
   const [layers, setLayers] = useState({
     facilities: true,
+    territory: true,
     favorites: true,
     fda: true,
     usda: true,
@@ -201,6 +208,10 @@ export default function FacilityMap({
   useEffect(() => {
     localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify([...favoriteIds]))
   }, [favoriteIds])
+
+  useEffect(() => {
+    localStorage.setItem(TERRITORY_STORAGE_KEY, JSON.stringify([...territoryStates]))
+  }, [territoryStates])
 
   useEffect(() => {
     let cancelled = false
@@ -256,42 +267,45 @@ export default function FacilityMap({
     [routeFacilities]
   )
 
+  const mappedFacilities = useMemo(() => facilities
+    .map(facility => {
+      const coordinates = coordinatesFor(facility)
+      if (!coordinates) return null
+      const distance = userLocation
+        ? distanceInMiles(userLocation.lat, userLocation.lng, coordinates[0], coordinates[1])
+        : null
+      return {
+        ...facility,
+        coordinates,
+        distance,
+        favorite: favoriteIds.has(String(facility.id)),
+        inTerritory: territoryStates.has(String(facility.state || '')),
+      }
+    })
+    .filter(Boolean), [facilities, favoriteIds, territoryStates, userLocation])
+
   const visibleFacilities = useMemo(() => {
     const query = search.trim().toLowerCase()
 
-    return facilities
-      .map(facility => {
-        const coordinates = coordinatesFor(facility)
-        if (!coordinates) return null
-        const distance = userLocation
-          ? distanceInMiles(userLocation.lat, userLocation.lng, coordinates[0], coordinates[1])
-          : null
-        return {
-          ...facility,
-          coordinates,
-          distance,
-          favorite: favoriteIds.has(String(facility.id)),
-        }
-      })
-      .filter(Boolean)
-      .filter(facility => {
-        const searchable = [
-          facility.name,
-          facility.parent,
-          facility.address,
-          facility.city,
-          facility.state,
-          facility.products,
-        ].filter(Boolean).join(' ').toLowerCase()
+    return mappedFacilities.filter(facility => {
+      const searchable = [
+        facility.name,
+        facility.parent,
+        facility.address,
+        facility.city,
+        facility.state,
+        facility.products,
+      ].filter(Boolean).join(' ').toLowerCase()
 
-        return (
-          (!query || searchable.includes(query)) &&
-          (!stateFilter || facility.state === stateFilter) &&
-          (!favoritesOnly || facility.favorite) &&
-          (!nearbyOnly || (facility.distance !== null && facility.distance <= nearbyRadius))
-        )
-      })
-  }, [facilities, favoriteIds, favoritesOnly, nearbyOnly, nearbyRadius, search, stateFilter, userLocation])
+      return (
+        (!query || searchable.includes(query)) &&
+        (!stateFilter || facility.state === stateFilter) &&
+        (!favoritesOnly || facility.favorite) &&
+        (!territoryOnly || facility.inTerritory) &&
+        (!nearbyOnly || (facility.distance !== null && facility.distance <= nearbyRadius))
+      )
+    })
+  }, [favoritesOnly, mappedFacilities, nearbyOnly, nearbyRadius, search, stateFilter, territoryOnly])
 
   const mappedRecalls = useMemo(
     () => recalls
@@ -312,10 +326,14 @@ export default function FacilityMap({
     [routeFacilities]
   )
 
+  const territoryFacilityCount = mappedFacilities.filter(item => item.inTerritory).length
+  const territoryEmployeeCount = mappedFacilities
+    .filter(item => item.inTerritory)
+    .reduce((total, item) => total + Number(item.employee_count || 0), 0)
+
   const pointsForBounds = useMemo(() => {
     const points = []
-    if (layers.facilities) points.push(...visibleFacilities.filter(item => layers.favorites || !item.favorite).map(item => item.coordinates))
-    if (layers.favorites) points.push(...visibleFacilities.filter(item => item.favorite).map(item => item.coordinates))
+    if (layers.facilities) points.push(...visibleFacilities.filter(item => !item.inTerritory || layers.territory).filter(item => !item.favorite || layers.favorites).map(item => item.coordinates))
     if (layers.fda) points.push(...mappedRecalls.filter(item => item.source === 'FDA').map(item => item.coordinates))
     if (layers.usda) points.push(...mappedRecalls.filter(item => item.source === 'USDA').map(item => item.coordinates))
     if (layers.construction) points.push(...mappedProjects.map(item => item.coordinates))
@@ -331,6 +349,15 @@ export default function FacilityMap({
     setFavoriteIds(current => {
       const next = new Set(current)
       next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  function toggleTerritoryState(state) {
+    if (!state) return
+    setTerritoryStates(current => {
+      const next = new Set(current)
+      next.has(state) ? next.delete(state) : next.add(state)
       return next
     })
   }
@@ -365,13 +392,15 @@ export default function FacilityMap({
         <div>
           <p className="facility-map-page__eyebrow">Executive intelligence map</p>
           <h2>National Opportunity Command Center</h2>
-          <p>View facilities, live recall signals, construction opportunities, favorites, and your active route in one operational map.</p>
+          <p>View facilities, territory coverage, live recall signals, construction opportunities, favorites, and your active route in one operational map.</p>
         </div>
         <div className="facility-map-live"><span /> {loading ? 'Loading intelligence' : 'Live intelligence'}</div>
       </header>
 
       <div className="facility-map-stats">
         <div><span>Mapped facilities</span><strong>{visibleFacilities.length}</strong></div>
+        <div><span>My territory</span><strong>{territoryFacilityCount}</strong></div>
+        <div><span>Territory employees</span><strong>{territoryEmployeeCount.toLocaleString()}</strong></div>
         <div><span>Favorite facilities</span><strong>{favoriteIds.size}</strong></div>
         <div><span>FDA recall dots</span><strong>{fdaCount}</strong></div>
         <div><span>USDA recall dots</span><strong>{usdaCount}</strong></div>
@@ -396,6 +425,9 @@ export default function FacilityMap({
             {[10, 25, 50, 100, 250].map(value => <option key={value} value={value}>{value} miles</option>)}
           </select>
         </label>
+        <button type="button" className={territoryOnly ? 'is-active' : ''} onClick={() => setTerritoryOnly(current => !current)}>
+          {territoryOnly ? 'Showing my territory' : 'My territory only'}
+        </button>
         <button type="button" className={favoritesOnly ? 'is-active' : ''} onClick={() => setFavoritesOnly(current => !current)}>
           {favoritesOnly ? 'Showing favorites' : 'Favorites only'}
         </button>
@@ -419,10 +451,26 @@ export default function FacilityMap({
             </button>
           ))}
 
+          <div className="facility-map-territory-states">
+            <span className="facility-map-kicker">Territory states</span>
+            <div>
+              {states.map(state => (
+                <button
+                  type="button"
+                  key={state}
+                  className={territoryStates.has(state) ? 'is-active' : ''}
+                  onClick={() => toggleTerritoryState(state)}
+                >
+                  {state}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="facility-map-coverage">
             <span>Mapped intelligence</span>
             <strong>{visibleFacilities.length + mappedRecalls.length + mappedProjects.length}</strong>
-            <small>Clickable records currently plotted</small>
+            <small>{territoryStates.size} territory states selected</small>
           </div>
         </aside>
 
@@ -439,16 +487,31 @@ export default function FacilityMap({
             {layers.facilities && (
               <MarkerClusterGroup chunkedLoading showCoverageOnHover={false}>
                 {visibleFacilities
+                  .filter(facility => layers.territory || !facility.inTerritory)
                   .filter(facility => layers.favorites || !facility.favorite)
                   .map(facility => (
-                    <Marker key={`facility-${facility.id}`} position={facility.coordinates} icon={facilityIcon(facility.priority, routeIds.has(String(facility.id)), facility.favorite)}>
+                    <Marker
+                      key={`facility-${facility.id}`}
+                      position={facility.coordinates}
+                      icon={facilityIcon(
+                        facility.priority,
+                        routeIds.has(String(facility.id)),
+                        facility.favorite,
+                        facility.inTerritory
+                      )}
+                    >
                       <Popup>
                         <article className="facility-map-popup">
-                          <span className="facility-map-popup__type">{facility.favorite ? 'Favorite facility' : 'Facility'}</span>
+                          <span className="facility-map-popup__type">
+                            {facility.inTerritory ? 'My territory' : facility.favorite ? 'Favorite facility' : 'Facility'}
+                          </span>
                           <h3>{facility.name}</h3>
                           <p>{[facility.address, facility.city, facility.state].filter(Boolean).join(', ')}</p>
                           {facility.employee_count && <p><strong>Employees:</strong> {Number(facility.employee_count).toLocaleString()}</p>}
                           <div className="facility-map-popup__actions">
+                            <button type="button" onClick={() => toggleTerritoryState(facility.state)}>
+                              {facility.inTerritory ? `Remove ${facility.state} from territory` : `Add ${facility.state} to territory`}
+                            </button>
                             <button type="button" onClick={() => toggleFavorite(facility.id)}>
                               {facility.favorite ? 'Remove favorite' : 'Add favorite'}
                             </button>
