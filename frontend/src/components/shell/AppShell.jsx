@@ -3,6 +3,7 @@ import './AppShell.css'
 
 const NAV_ITEMS = [
   ['dashboard', 'Home', 'home'],
+  ['construction', 'Expansion Intelligence', 'factory'],
   ['map', 'GIS Intelligence', 'map'],
   ['facilities', 'Plants', 'building'],
   ['crm', 'CRM', 'users'],
@@ -17,6 +18,7 @@ const NAV_ITEMS = [
 function Icon({ name, size = 18 }) {
   const paths = {
     home: <><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-7h6v7"/></>,
+    factory: <><path d="M3 21V10l6 3V9l6 3V5l6 3v13Z"/><path d="M7 21v-4h3v4M14 17h3M14 13h3"/></>,
     map: <><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/><path d="M9 3v15M15 6v15"/></>,
     building: <><path d="M4 21V5l8-3v19M12 8h8v13M7 8h2M7 12h2M7 16h2M15 11h2M15 15h2"/></>,
     users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></>,
