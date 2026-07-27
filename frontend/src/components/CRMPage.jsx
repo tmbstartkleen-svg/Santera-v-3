@@ -1,254 +1,137 @@
 import { useMemo, useState } from 'react'
 import './CRMPage.css'
+import './CRMOpportunityEngine.css'
 
-const defaultContacts = [
-  {
-    id: 'contact-1',
-    name: 'Contact discovery ready',
-    title: 'Plant Manager / FSQA Manager',
-    facility: 'Select a facility to begin',
-    email: '',
-    status: 'Not searched',
-    confidence: 0,
-  },
-]
+const STAGES = ['Lead', 'Qualified', 'Discovery', 'Proposal', 'Technical Review', 'Negotiation', 'Awarded', 'Implementation', 'Active Customer']
+const PROBABILITY = { Lead: 10, Qualified: 25, Discovery: 40, Proposal: 60, 'Technical Review': 70, Negotiation: 80, Awarded: 100, Implementation: 100, 'Active Customer': 100 }
 
+const defaultContacts = [{ id: 'contact-1', name: 'Contact discovery ready', title: 'Plant Manager / FSQA Manager', facility: 'Select a facility to begin', email: '', status: 'Not searched', confidence: 0 }]
 const defaultTemplates = [
-  {
-    id: 'plant-visit',
-    name: 'Plant visit introduction',
-    subject: 'Introduction and facility visit request',
-    body: `Hi {{first_name}},\n\nMy name is {{sender_name}}, and I am the Regional Manager for StartKleen. I would appreciate the opportunity to introduce our third-generation food safety and sanitation company and learn more about {{facility_name}}.\n\nWe support food manufacturing facilities with multi-shift sanitation coverage, transition planning, chemical solutions, and transparent operational reviews. Even if you are satisfied with your current provider, I would value the opportunity to connect and tour the facility.\n\nThank you,\n{{sender_name}}`,
-  },
-  {
-    id: 'fsqa',
-    name: 'FSQA introduction',
-    subject: 'Food safety and sanitation introduction',
-    body: `Hi {{first_name}},\n\nI wanted to introduce myself and StartKleen. We provide third-party sanitation services for food manufacturing facilities, with a strong focus on food safety, documentation, accountability, and dependable multi-shift coverage.\n\nI would welcome a brief conversation about {{facility_name}} and any sanitation or operational priorities your team is working through.\n\nBest,\n{{sender_name}}`,
-  },
+  { id: 'plant-visit', name: 'Plant visit introduction', subject: 'Introduction and facility visit request', body: `Hi {{first_name}},\n\nMy name is {{sender_name}}, and I am the Regional Manager for StartKleen. I would appreciate the opportunity to introduce our third-generation food safety and sanitation company and learn more about {{facility_name}}.\n\nWe support food manufacturing facilities with multi-shift sanitation coverage, transition planning, chemical solutions, and transparent operational reviews. Even if you are satisfied with your current provider, I would value the opportunity to connect and tour the facility.\n\nThank you,\n{{sender_name}}` },
+  { id: 'fsqa', name: 'FSQA introduction', subject: 'Food safety and sanitation introduction', body: `Hi {{first_name}},\n\nI wanted to introduce myself and StartKleen. We provide third-party sanitation services for food manufacturing facilities, with a strong focus on food safety, documentation, accountability, and dependable multi-shift coverage.\n\nI would welcome a brief conversation about {{facility_name}} and any sanitation or operational priorities your team is working through.\n\nBest,\n{{sender_name}}` },
 ]
 
 function loadStored(key, fallback) {
-  try {
-    const stored = window.localStorage.getItem(key)
-    return stored ? JSON.parse(stored) : fallback
-  } catch {
-    return fallback
-  }
+  try { const stored = window.localStorage.getItem(key); return stored ? JSON.parse(stored) : fallback } catch { return fallback }
 }
-
-function saveStored(key, value) {
-  window.localStorage.setItem(key, JSON.stringify(value))
-}
-
-function StatusPill({ children, tone = 'neutral' }) {
-  return <span className={`crm-status crm-status--${tone}`}>{children}</span>
-}
+function saveStored(key, value) { window.localStorage.setItem(key, JSON.stringify(value)) }
+function money(value) { return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(value || 0)) }
+function StatusPill({ children, tone = 'neutral' }) { return <span className={`crm-status crm-status--${tone}`}>{children}</span> }
 
 export default function CRMPage({ facilities = [], onSelectFacility }) {
   const [activeTab, setActiveTab] = useState('pipeline')
   const [contacts, setContacts] = useState(() => loadStored('santera-crm-contacts', defaultContacts))
   const [templates, setTemplates] = useState(() => loadStored('santera-crm-templates', defaultTemplates))
-  const [selectedTemplateId, setSelectedTemplateId] = useState(defaultTemplates[0].id)
   const [drafts, setDrafts] = useState(() => loadStored('santera-crm-drafts', []))
-  const [newTemplateName, setNewTemplateName] = useState('')
-  const [newTemplateSubject, setNewTemplateSubject] = useState('')
-  const [newTemplateBody, setNewTemplateBody] = useState('')
+  const [opportunities, setOpportunities] = useState(() => loadStored('santera-crm-opportunities', []))
+  const [selectedTemplateId, setSelectedTemplateId] = useState(defaultTemplates[0].id)
   const [search, setSearch] = useState('')
+  const [selectedOpportunity, setSelectedOpportunity] = useState(null)
+  const [templateForm, setTemplateForm] = useState({ name: '', subject: '', body: '' })
 
   const selectedTemplate = templates.find(item => item.id === selectedTemplateId) || templates[0]
-
   const facilityRows = useMemo(() => {
     const query = search.trim().toLowerCase()
-    return facilities
-      .filter(item => !query || JSON.stringify(item).toLowerCase().includes(query))
-      .slice(0, 30)
+    return facilities.filter(item => !query || JSON.stringify(item).toLowerCase().includes(query)).slice(0, 40)
   }, [facilities, search])
 
-  const pipeline = useMemo(() => {
-    const stages = [
-      ['Detected', facilities.length],
-      ['Qualified', Math.min(facilities.length, Math.max(0, Math.round(facilities.length * 0.24)))],
-      ['Contacted', drafts.filter(item => item.status === 'Ready').length],
-      ['Plant Visit', drafts.filter(item => item.status === 'Meeting requested').length],
-      ['Proposal', drafts.filter(item => item.status === 'Proposal').length],
-    ]
-    return stages
-  }, [facilities.length, drafts])
+  const metrics = useMemo(() => {
+    const pipeline = opportunities.reduce((sum, item) => sum + Number(item.annualValue || 0), 0)
+    const weighted = opportunities.reduce((sum, item) => sum + Number(item.annualValue || 0) * (Number(item.probability || 0) / 100), 0)
+    const awarded = opportunities.filter(item => ['Awarded', 'Implementation', 'Active Customer'].includes(item.stage)).reduce((sum, item) => sum + Number(item.annualValue || 0), 0)
+    return { pipeline, weighted, awarded, active: opportunities.length }
+  }, [opportunities])
 
-  function addTemplate(event) {
-    event.preventDefault()
-    if (!newTemplateName.trim() || !newTemplateSubject.trim() || !newTemplateBody.trim()) return
-
-    const template = {
-      id: `template-${Date.now()}`,
-      name: newTemplateName.trim(),
-      subject: newTemplateSubject.trim(),
-      body: newTemplateBody.trim(),
+  function persistOpportunities(next) { setOpportunities(next); saveStored('santera-crm-opportunities', next) }
+  function createOpportunity(facility) {
+    const name = facility.name || facility.facility_name || facility.company || 'Unnamed facility'
+    const existing = opportunities.find(item => String(item.facilityId) === String(facility.id))
+    if (existing) { setSelectedOpportunity(existing); setActiveTab('pipeline'); return }
+    const opportunity = {
+      id: `opportunity-${Date.now()}`,
+      facilityId: facility.id,
+      facility: name,
+      location: [facility.city, facility.state].filter(Boolean).join(', ') || 'Location pending',
+      stage: 'Lead', probability: 10, annualValue: 500000,
+      expectedStart: '', currentProvider: '', competition: '', owner: 'Travis Blevins',
+      multiShift: 'Unknown', lastActivity: new Date().toISOString(), notes: '',
     }
-
-    const next = [...templates, template]
-    setTemplates(next)
-    saveStored('santera-crm-templates', next)
-    setSelectedTemplateId(template.id)
-    setNewTemplateName('')
-    setNewTemplateSubject('')
-    setNewTemplateBody('')
+    persistOpportunities([opportunity, ...opportunities])
+    setSelectedOpportunity(opportunity)
+    setActiveTab('pipeline')
   }
-
+  function updateOpportunity(id, patch) {
+    const next = opportunities.map(item => item.id === id ? { ...item, ...patch, lastActivity: new Date().toISOString() } : item)
+    persistOpportunities(next)
+    setSelectedOpportunity(current => current?.id === id ? { ...current, ...patch } : current)
+  }
+  function moveStage(opportunity, direction) {
+    const current = STAGES.indexOf(opportunity.stage)
+    const nextIndex = Math.max(0, Math.min(STAGES.length - 1, current + direction))
+    const stage = STAGES[nextIndex]
+    updateOpportunity(opportunity.id, { stage, probability: PROBABILITY[stage] })
+  }
+  function addContactForFacility(facility) {
+    const facilityName = facility.name || facility.facility_name || facility.company || 'Facility'
+    if (contacts.some(item => item.facility === facilityName)) return setActiveTab('contacts')
+    const next = [{ id: `contact-${Date.now()}`, name: 'Management contact research needed', title: 'Plant Manager / FSQA Manager', facility: facilityName, email: '', status: 'Pending verification', confidence: 0 }, ...contacts.filter(item => item.id !== 'contact-1')]
+    setContacts(next); saveStored('santera-crm-contacts', next); setActiveTab('contacts')
+  }
   function createDraft(facility) {
     const facilityName = facility.name || facility.facility_name || facility.company || 'Facility'
     const contact = contacts.find(item => item.facility === facilityName)
-    const draft = {
-      id: `draft-${Date.now()}`,
-      facilityId: facility.id,
-      facility: facilityName,
-      contact: contact?.name || 'Decision maker not selected',
-      email: contact?.email || '',
-      subject: selectedTemplate?.subject || 'Introduction',
-      body: (selectedTemplate?.body || '')
-        .replaceAll('{{first_name}}', contact?.name?.split(' ')[0] || 'there')
-        .replaceAll('{{facility_name}}', facilityName)
-        .replaceAll('{{sender_name}}', 'Travis Blevins'),
-      status: 'Draft',
-      createdAt: new Date().toISOString(),
-    }
-    const next = [draft, ...drafts]
-    setDrafts(next)
-    saveStored('santera-crm-drafts', next)
-    setActiveTab('drafts')
+    const draft = { id: `draft-${Date.now()}`, facilityId: facility.id, facility: facilityName, contact: contact?.name || 'Decision maker not selected', email: contact?.email || '', subject: selectedTemplate?.subject || 'Introduction', body: (selectedTemplate?.body || '').replaceAll('{{first_name}}', contact?.name?.split(' ')[0] || 'there').replaceAll('{{facility_name}}', facilityName).replaceAll('{{sender_name}}', 'Travis Blevins'), status: 'Draft', createdAt: new Date().toISOString() }
+    const next = [draft, ...drafts]; setDrafts(next); saveStored('santera-crm-drafts', next); setActiveTab('drafts')
   }
-
-  function addContactForFacility(facility) {
-    const facilityName = facility.name || facility.facility_name || facility.company || 'Facility'
-    if (contacts.some(item => item.facility === facilityName)) return
-    const contact = {
-      id: `contact-${Date.now()}`,
-      name: 'Management contact research needed',
-      title: 'Plant Manager / FSQA Manager',
-      facility: facilityName,
-      email: '',
-      status: 'Pending verification',
-      confidence: 0,
-    }
-    const next = [contact, ...contacts.filter(item => item.id !== 'contact-1')]
-    setContacts(next)
-    saveStored('santera-crm-contacts', next)
-    setActiveTab('contacts')
-  }
-
-  function updateDraftStatus(id, status) {
-    const next = drafts.map(item => item.id === id ? { ...item, status } : item)
-    setDrafts(next)
-    saveStored('santera-crm-drafts', next)
+  function updateDraftStatus(id, status) { const next = drafts.map(item => item.id === id ? { ...item, status } : item); setDrafts(next); saveStored('santera-crm-drafts', next) }
+  function addTemplate(event) {
+    event.preventDefault()
+    if (!templateForm.name.trim() || !templateForm.subject.trim() || !templateForm.body.trim()) return
+    const template = { id: `template-${Date.now()}`, name: templateForm.name.trim(), subject: templateForm.subject.trim(), body: templateForm.body.trim() }
+    const next = [...templates, template]; setTemplates(next); saveStored('santera-crm-templates', next); setSelectedTemplateId(template.id); setTemplateForm({ name: '', subject: '', body: '' })
   }
 
   return (
     <div className="crm-page">
       <section className="crm-hero">
-        <div>
-          <p className="crm-eyebrow">CUSTOMER ACQUISITION + RELATIONSHIP MANAGEMENT</p>
-          <h2>Executive CRM & Outreach Center</h2>
-          <p>Qualify facilities, identify decision makers, verify professional email addresses, prepare personalized drafts, and manage every opportunity from discovery through award.</p>
-        </div>
-        <div className="crm-hero__stats">
-          <div><span>Facilities</span><strong>{facilities.length}</strong></div>
-          <div><span>Contacts</span><strong>{contacts.filter(item => item.id !== 'contact-1').length}</strong></div>
-          <div><span>Drafts</span><strong>{drafts.length}</strong></div>
-        </div>
+        <div><p className="crm-eyebrow">CUSTOMER ACQUISITION + RELATIONSHIP MANAGEMENT</p><h2>Executive CRM & Opportunity Engine</h2><p>Convert facility intelligence into qualified opportunities, forecast annual sanitation revenue, coordinate outreach, and manage every account through implementation.</p></div>
+        <div className="crm-hero__stats"><div><span>Pipeline</span><strong>{money(metrics.pipeline)}</strong></div><div><span>Weighted</span><strong>{money(metrics.weighted)}</strong></div><div><span>Opportunities</span><strong>{metrics.active}</strong></div></div>
       </section>
 
       <nav className="crm-tabs" aria-label="CRM workspaces">
-        {[
-          ['pipeline', 'Pipeline'],
-          ['prospects', 'Prospects'],
-          ['contacts', 'Contact Intelligence'],
-          ['templates', 'Template Studio'],
-          ['drafts', 'Draft Approval'],
-          ['connections', 'Connected Accounts'],
-        ].map(([id, label]) => (
-          <button key={id} type="button" className={activeTab === id ? 'is-active' : ''} onClick={() => setActiveTab(id)}>{label}</button>
-        ))}
+        {[['pipeline', 'Opportunity Pipeline'], ['prospects', 'Prospects'], ['contacts', 'Contact Intelligence'], ['templates', 'Template Studio'], ['drafts', 'Draft Approval'], ['connections', 'Connected Accounts']].map(([id, label]) => <button key={id} type="button" className={activeTab === id ? 'is-active' : ''} onClick={() => setActiveTab(id)}>{label}</button>)}
       </nav>
 
-      {activeTab === 'pipeline' && (
+      {activeTab === 'pipeline' && <>
+        <section className="crm-opportunity-metrics">
+          <article><span>Total pipeline</span><strong>{money(metrics.pipeline)}</strong><small>Annual contract potential</small></article>
+          <article><span>Weighted forecast</span><strong>{money(metrics.weighted)}</strong><small>Probability-adjusted value</small></article>
+          <article><span>Awarded revenue</span><strong>{money(metrics.awarded)}</strong><small>Awarded through active customer</small></article>
+          <article><span>Open opportunities</span><strong>{metrics.active}</strong><small>Across all stages</small></article>
+        </section>
         <section className="crm-panel">
-          <div className="crm-panel__heading"><div><p className="crm-eyebrow">SANITATION SALES PIPELINE</p><h3>Customer acquisition stages</h3></div></div>
-          <div className="crm-pipeline">
-            {pipeline.map(([stage, count], index) => (
-              <article key={stage}><span>0{index + 1}</span><h4>{stage}</h4><strong>{count}</strong><small>active records</small></article>
-            ))}
+          <div className="crm-panel__heading"><div><p className="crm-eyebrow">SANITATION SALES PIPELINE</p><h3>Opportunities by stage</h3></div><button className="crm-primary" type="button" onClick={() => setActiveTab('prospects')}>Create opportunity</button></div>
+          <div className="crm-kanban">
+            {STAGES.map(stage => <section key={stage} className="crm-kanban__column"><header><span>{stage}</span><strong>{opportunities.filter(item => item.stage === stage).length}</strong></header>{opportunities.filter(item => item.stage === stage).map(item => <article key={item.id} onClick={() => setSelectedOpportunity(item)}><h4>{item.facility}</h4><p>{item.location}</p><div><strong>{money(item.annualValue)}</strong><span>{item.probability}%</span></div><small>{item.owner}</small></article>)}</section>)}
           </div>
+          {!opportunities.length && <div className="crm-empty">No opportunities yet. Open Prospects and convert a facility into an opportunity.</div>}
         </section>
-      )}
+      </>}
 
-      {activeTab === 'prospects' && (
-        <section className="crm-panel">
-          <div className="crm-panel__heading">
-            <div><p className="crm-eyebrow">PROSPECT WORKSPACE</p><h3>Facilities ready for qualification</h3></div>
-            <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search facilities…" />
-          </div>
-          <div className="crm-table-wrap">
-            <table className="crm-table">
-              <thead><tr><th>Facility</th><th>Location</th><th>Status</th><th>Actions</th></tr></thead>
-              <tbody>
-                {facilityRows.map(facility => {
-                  const name = facility.name || facility.facility_name || facility.company || 'Unnamed facility'
-                  const location = [facility.city, facility.state].filter(Boolean).join(', ') || 'Location pending'
-                  return (
-                    <tr key={facility.id || name}>
-                      <td><strong>{name}</strong><small>{facility.industry || facility.category || 'Food manufacturing'}</small></td>
-                      <td>{location}</td>
-                      <td><StatusPill tone="positive">Detected</StatusPill></td>
-                      <td><div className="crm-actions"><button type="button" onClick={() => onSelectFacility?.(facility)}>Open</button><button type="button" onClick={() => addContactForFacility(facility)}>Find contacts</button><button type="button" onClick={() => createDraft(facility)}>Draft email</button></div></td>
-                    </tr>
-                  )
-                })}
-                {!facilityRows.length && <tr><td colSpan="4" className="crm-empty">No matching facilities loaded.</td></tr>}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+      {activeTab === 'prospects' && <section className="crm-panel">
+        <div className="crm-panel__heading"><div><p className="crm-eyebrow">PROSPECT WORKSPACE</p><h3>Facilities ready for qualification</h3></div><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search facilities…" /></div>
+        <div className="crm-table-wrap"><table className="crm-table"><thead><tr><th>Facility</th><th>Location</th><th>Status</th><th>Actions</th></tr></thead><tbody>{facilityRows.map(facility => { const name = facility.name || facility.facility_name || facility.company || 'Unnamed facility'; const location = [facility.city, facility.state].filter(Boolean).join(', ') || 'Location pending'; const exists = opportunities.some(item => String(item.facilityId) === String(facility.id)); return <tr key={facility.id || name}><td><strong>{name}</strong><small>{facility.industry || facility.category || 'Food manufacturing'}</small></td><td>{location}</td><td><StatusPill tone={exists ? 'warning' : 'positive'}>{exists ? 'In pipeline' : 'Detected'}</StatusPill></td><td><div className="crm-actions"><button type="button" onClick={() => onSelectFacility?.(facility)}>Open</button><button type="button" onClick={() => createOpportunity(facility)}>{exists ? 'View opportunity' : 'Create opportunity'}</button><button type="button" onClick={() => addContactForFacility(facility)}>Find contacts</button><button type="button" onClick={() => createDraft(facility)}>Draft email</button></div></td></tr> })}{!facilityRows.length && <tr><td colSpan="4" className="crm-empty">No matching facilities loaded.</td></tr>}</tbody></table></div>
+      </section>}
 
-      {activeTab === 'contacts' && (
-        <section className="crm-panel">
-          <div className="crm-panel__heading"><div><p className="crm-eyebrow">CONTACT INTELLIGENCE</p><h3>Decision makers and verification status</h3></div><button type="button" className="crm-primary" onClick={() => setActiveTab('prospects')}>Find decision makers</button></div>
-          <div className="crm-contact-grid">
-            {contacts.map(contact => (
-              <article key={contact.id}>
-                <div className="crm-contact-card__top"><div className="crm-avatar">{contact.name.split(' ').map(part => part[0]).slice(0, 2).join('')}</div><StatusPill tone={contact.confidence >= 85 ? 'positive' : contact.confidence > 0 ? 'warning' : 'neutral'}>{contact.status}</StatusPill></div>
-                <h4>{contact.name}</h4><p>{contact.title}</p><small>{contact.facility}</small>
-                <div className="crm-contact-card__email"><span>{contact.email || 'Email not verified'}</span><strong>{contact.confidence ? `${contact.confidence}%` : '--'}</strong></div>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
+      {activeTab === 'contacts' && <section className="crm-panel"><div className="crm-panel__heading"><div><p className="crm-eyebrow">CONTACT INTELLIGENCE</p><h3>Decision makers and verification status</h3></div><button type="button" className="crm-primary" onClick={() => setActiveTab('prospects')}>Find decision makers</button></div><div className="crm-contact-grid">{contacts.map(contact => <article key={contact.id}><div className="crm-contact-card__top"><div className="crm-avatar">{contact.name.split(' ').map(part => part[0]).slice(0, 2).join('')}</div><StatusPill tone={contact.confidence >= 85 ? 'positive' : contact.confidence > 0 ? 'warning' : 'neutral'}>{contact.status}</StatusPill></div><h4>{contact.name}</h4><p>{contact.title}</p><small>{contact.facility}</small><div className="crm-contact-card__email"><span>{contact.email || 'Email not verified'}</span><strong>{contact.confidence ? `${contact.confidence}%` : '--'}</strong></div></article>)}</div></section>}
 
-      {activeTab === 'templates' && (
-        <section className="crm-template-layout">
-          <aside className="crm-panel crm-template-list"><div className="crm-panel__heading"><div><p className="crm-eyebrow">LIBRARY</p><h3>Email templates</h3></div></div>{templates.map(template => <button key={template.id} type="button" className={selectedTemplateId === template.id ? 'is-active' : ''} onClick={() => setSelectedTemplateId(template.id)}><strong>{template.name}</strong><small>{template.subject}</small></button>)}</aside>
-          <section className="crm-panel"><div className="crm-panel__heading"><div><p className="crm-eyebrow">TEMPLATE STUDIO</p><h3>Create reusable outreach</h3></div></div><form className="crm-template-form" onSubmit={addTemplate}><label>Template name<input value={newTemplateName} onChange={event => setNewTemplateName(event.target.value)} placeholder="Expansion introduction" /></label><label>Subject<input value={newTemplateSubject} onChange={event => setNewTemplateSubject(event.target.value)} placeholder="Introduction to StartKleen" /></label><label>Message<textarea rows="12" value={newTemplateBody} onChange={event => setNewTemplateBody(event.target.value)} placeholder="Use variables such as {{first_name}}, {{facility_name}}, and {{sender_name}}." /></label><button className="crm-primary" type="submit">Save template</button></form></section>
-        </section>
-      )}
+      {activeTab === 'templates' && <section className="crm-template-layout"><aside className="crm-panel crm-template-list"><div className="crm-panel__heading"><div><p className="crm-eyebrow">LIBRARY</p><h3>Email templates</h3></div></div>{templates.map(template => <button key={template.id} type="button" className={selectedTemplateId === template.id ? 'is-active' : ''} onClick={() => setSelectedTemplateId(template.id)}><strong>{template.name}</strong><small>{template.subject}</small></button>)}</aside><section className="crm-panel"><div className="crm-panel__heading"><div><p className="crm-eyebrow">TEMPLATE STUDIO</p><h3>Create reusable outreach</h3></div></div><form className="crm-template-form" onSubmit={addTemplate}><label>Template name<input value={templateForm.name} onChange={event => setTemplateForm({ ...templateForm, name: event.target.value })} placeholder="Expansion introduction" /></label><label>Subject<input value={templateForm.subject} onChange={event => setTemplateForm({ ...templateForm, subject: event.target.value })} placeholder="Introduction to StartKleen" /></label><label>Message<textarea rows="12" value={templateForm.body} onChange={event => setTemplateForm({ ...templateForm, body: event.target.value })} placeholder="Use variables such as {{first_name}}, {{facility_name}}, and {{sender_name}}." /></label><button className="crm-primary" type="submit">Save template</button></form></section></section>}
 
-      {activeTab === 'drafts' && (
-        <section className="crm-panel">
-          <div className="crm-panel__heading"><div><p className="crm-eyebrow">APPROVAL-FIRST OUTREACH</p><h3>Email drafts</h3></div><StatusPill tone="positive">Nothing sends automatically</StatusPill></div>
-          <div className="crm-draft-list">
-            {drafts.map(draft => <article key={draft.id}><div className="crm-draft__header"><div><strong>{draft.subject}</strong><small>{draft.facility} · {draft.contact}</small></div><StatusPill tone={draft.status === 'Ready' ? 'positive' : 'neutral'}>{draft.status}</StatusPill></div><pre>{draft.body}</pre><div className="crm-actions"><button type="button" onClick={() => updateDraftStatus(draft.id, 'Ready')}>Approve draft</button><button type="button" onClick={() => updateDraftStatus(draft.id, 'Meeting requested')}>Mark meeting requested</button><button type="button" onClick={() => updateDraftStatus(draft.id, 'Proposal')}>Move to proposal</button></div></article>)}
-            {!drafts.length && <div className="crm-empty">No drafts yet. Open Prospects and create a draft from a facility.</div>}
-          </div>
-        </section>
-      )}
+      {activeTab === 'drafts' && <section className="crm-panel"><div className="crm-panel__heading"><div><p className="crm-eyebrow">APPROVAL-FIRST OUTREACH</p><h3>Email drafts</h3></div><StatusPill tone="positive">Nothing sends automatically</StatusPill></div><div className="crm-draft-list">{drafts.map(draft => <article key={draft.id}><div className="crm-draft__header"><div><strong>{draft.subject}</strong><small>{draft.facility} · {draft.contact}</small></div><StatusPill tone={draft.status === 'Ready' ? 'positive' : 'neutral'}>{draft.status}</StatusPill></div><pre>{draft.body}</pre><div className="crm-actions"><button type="button" onClick={() => updateDraftStatus(draft.id, 'Ready')}>Approve draft</button><button type="button" onClick={() => updateDraftStatus(draft.id, 'Meeting requested')}>Mark meeting requested</button><button type="button" onClick={() => updateDraftStatus(draft.id, 'Proposal')}>Move to proposal</button></div></article>)}{!drafts.length && <div className="crm-empty">No drafts yet. Open Prospects and create a draft from a facility.</div>}</div></section>}
 
-      {activeTab === 'connections' && (
-        <section className="crm-connections">
-          {[['Microsoft 365', 'Outlook email, calendar, contacts, and Teams collaboration'], ['Google Workspace', 'Gmail drafts, sending approval, calendar, and contacts'], ['Hunter', 'Professional contact discovery and email verification']].map(([name, description]) => <article key={name}><div><span className="crm-connection-icon">{name[0]}</span><div><h3>{name}</h3><p>{description}</p></div></div><button type="button" disabled>Connection setup coming next</button></article>)}
-          <div className="crm-connection-note"><strong>Security model</strong><p>Santera will research, verify, and prepare outreach automatically. Sending remains approval-based until an authorized user explicitly enables a sequence.</p></div>
-        </section>
-      )}
+      {activeTab === 'connections' && <section className="crm-connections">{[['Microsoft 365', 'Outlook email, calendar, contacts, and Teams collaboration'], ['Google Workspace', 'Gmail drafts, sending approval, calendar, and contacts'], ['Hunter', 'Professional contact discovery and email verification']].map(([name, description]) => <article key={name}><div><span className="crm-connection-icon">{name[0]}</span><div><h3>{name}</h3><p>{description}</p></div></div><button type="button" disabled>Connection setup coming next</button></article>)}<div className="crm-connection-note"><strong>Security model</strong><p>Santera will research, verify, and prepare outreach automatically. Sending remains approval-based until an authorized user explicitly enables a sequence.</p></div></section>}
+
+      {selectedOpportunity && <div className="crm-opportunity-backdrop" onMouseDown={() => setSelectedOpportunity(null)}><aside className="crm-opportunity-drawer" onMouseDown={event => event.stopPropagation()}><button className="crm-opportunity-close" type="button" onClick={() => setSelectedOpportunity(null)}>×</button><p className="crm-eyebrow">OPPORTUNITY WORKSPACE</p><h2>{selectedOpportunity.facility}</h2><span>{selectedOpportunity.location}</span><div className="crm-opportunity-score"><div><small>Annual value</small><strong>{money(selectedOpportunity.annualValue)}</strong></div><div><small>Probability</small><strong>{selectedOpportunity.probability}%</strong></div><div><small>Weighted value</small><strong>{money(selectedOpportunity.annualValue * selectedOpportunity.probability / 100)}</strong></div></div><label>Stage<select value={selectedOpportunity.stage} onChange={event => updateOpportunity(selectedOpportunity.id, { stage: event.target.value, probability: PROBABILITY[event.target.value] })}>{STAGES.map(stage => <option key={stage}>{stage}</option>)}</select></label><label>Estimated annual sanitation revenue<input type="number" min="0" step="1000" value={selectedOpportunity.annualValue} onChange={event => updateOpportunity(selectedOpportunity.id, { annualValue: Number(event.target.value) })} /></label><label>Probability to close<input type="number" min="0" max="100" value={selectedOpportunity.probability} onChange={event => updateOpportunity(selectedOpportunity.id, { probability: Number(event.target.value) })} /></label><label>Expected start date<input type="date" value={selectedOpportunity.expectedStart} onChange={event => updateOpportunity(selectedOpportunity.id, { expectedStart: event.target.value })} /></label><label>Current provider<input value={selectedOpportunity.currentProvider} onChange={event => updateOpportunity(selectedOpportunity.id, { currentProvider: event.target.value })} placeholder="Current sanitation provider" /></label><label>Competition<input value={selectedOpportunity.competition} onChange={event => updateOpportunity(selectedOpportunity.id, { competition: event.target.value })} placeholder="Known competitors" /></label><label>Multi-shift potential<select value={selectedOpportunity.multiShift} onChange={event => updateOpportunity(selectedOpportunity.id, { multiShift: event.target.value })}><option>Unknown</option><option>Single shift</option><option>Two shifts</option><option>Three shifts</option></select></label><label>Executive notes<textarea rows="5" value={selectedOpportunity.notes} onChange={event => updateOpportunity(selectedOpportunity.id, { notes: event.target.value })} placeholder="Decision makers, risks, next steps, and facility intelligence…" /></label><div className="crm-opportunity-actions"><button type="button" disabled={STAGES.indexOf(selectedOpportunity.stage) === 0} onClick={() => moveStage(selectedOpportunity, -1)}>Previous stage</button><button type="button" disabled={STAGES.indexOf(selectedOpportunity.stage) === STAGES.length - 1} onClick={() => moveStage(selectedOpportunity, 1)}>Advance stage</button></div></aside></div>}
     </div>
   )
 }
