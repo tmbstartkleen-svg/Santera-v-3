@@ -8,3 +8,32 @@ dist/
 *.log
 santera-local-backup.sql
 santera-remote-backup.sql
+
+# Duplicate and temporary project folders
+Santera-free-fixed-7-2/
+chatgpt-debug/
+
+# Archives
+*.zip
+
+# Backups and temporary files
+*.backup
+*.backup-*
+*.before-*
+*.broken-backup
+*-old.js
+schema.sql.backup-*
+
+# macOS
+.DS_Store
+
+# Node
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
