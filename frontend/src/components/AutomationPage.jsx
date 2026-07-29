@@ -1,159 +1,112 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import './AutomationPage.css'
 
-const STORAGE_KEY = 'santera-command-center-v1'
-const todayInput = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
-const plusDays = days => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10) }
-const safeJSON = async response => { if (!response.ok) throw new Error(`${response.url}: ${response.status}`); return response.json() }
-const companyName = item => item?.name || item?.firm || item?.company || item?.facility_name || 'Unknown facility'
-const locationOf = item => [item?.city, item?.state].filter(Boolean).join(', ') || 'Location unavailable'
-const mapSearch = (query, item) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${query} near ${[item?.address, item?.city, item?.state].filter(Boolean).join(', ')}`)}`
+const modules = [
+  ['command', 'Command Center'], ['ssops', 'SSOP Library'], ['mss', 'Master Sanitation'],
+  ['preop', 'Pre-Op'], ['nr', 'NR + CAPA'], ['verification', 'Verification'],
+  ['chemicals', 'Chemicals'], ['equipment', 'Equipment Risk'], ['workforce', 'Workforce'],
+  ['training', 'Training'], ['audits', 'Audits'], ['documents', 'Documents'], ['integrations', 'Integrations'],
+]
 
-function loadWorkspace() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {} } catch { return {} }
+const initialRecords = {
+  ssops: [
+    { id: 'SSOP-001', title: 'Raw Line Foam Cleaning', area: 'Raw Processing', frequency: 'Daily', revision: '7', owner: 'Travis Blevins', status: 'Approved' },
+    { id: 'SSOP-014', title: 'Allergen Changeover Verification', area: 'Packaging', frequency: 'Changeover', revision: '4', owner: 'Travis Blevins', status: 'Review due' },
+    { id: 'SSOP-027', title: 'Overhead Structure Detail Clean', area: 'Plant-wide', frequency: 'Monthly', revision: '2', owner: 'Travis Blevins', status: 'Approved' },
+  ],
+  mss: [
+    { id: 'MSS-1832', task: 'Evaporator framework detail clean', area: 'Cook Room', due: '2026-07-29', assignee: 'Travis Blevins', risk: 'High', status: 'Due today' },
+    { id: 'MSS-1833', task: 'Packaging conveyor underside', area: 'Line 3', due: '2026-07-28', assignee: 'Travis Blevins', risk: 'Critical', status: 'Overdue' },
+    { id: 'MSS-1840', task: 'Freezer fan guards', area: 'Spiral Freezer', due: '2026-08-01', assignee: 'Travis Blevins', risk: 'Medium', status: 'Scheduled' },
+  ],
+  nrs: [
+    { id: 'NR-2026-118', finding: 'Residue beneath belt return', area: 'Line 2', severity: 'High', owner: 'Travis Blevins', due: '2026-07-29', status: 'Corrective action' },
+    { id: 'NR-2026-117', finding: 'Rusted lock on e-stop housing', area: 'Line 1', severity: 'Medium', owner: 'Travis Blevins', due: '2026-08-02', status: 'Work order open' },
+    { id: 'NR-2026-112', finding: 'ATP failure after initial clean', area: 'Packaging', severity: 'Critical', owner: 'Travis Blevins', due: '2026-07-27', status: 'Effectiveness check' },
+  ],
+  verification: [
+    { id: 'ATP-8841', type: 'ATP', location: 'Slicer blade hub', result: '68 RLU', threshold: '30 RLU', status: 'Fail', time: '01:22' },
+    { id: 'ALG-441', type: 'Allergen', location: 'Mixer discharge', result: 'Negative', threshold: 'Negative', status: 'Pass', time: '00:48' },
+    { id: 'ATP-8838', type: 'ATP', location: 'Line 1 conveyor', result: '12 RLU', threshold: '30 RLU', status: 'Pass', time: '00:31' },
+  ],
+  documents: [
+    { id: 'DOC-221', title: 'Plant Master Sanitation Program', category: 'Program', revision: '12', owner: 'Travis Blevins', status: 'Effective' },
+    { id: 'DOC-219', title: 'Chemical Emergency Response', category: 'Safety', revision: '5', owner: 'Travis Blevins', status: 'Effective' },
+    { id: 'DOC-215', title: 'Customer Pre-Op Release Standard', category: 'Customer', revision: '3', owner: 'Travis Blevins', status: 'Review due' },
+  ],
 }
 
-function saveWorkspace(data) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+const foundations = {
+  preop: ['Pre-Operational Inspection', 'Release production only after documented sanitation and FSQA verification.', ['Inspection templates', 'Findings and photos', 'Re-clean workflow', 'Production release']],
+  chemicals: ['Chemical Control', 'Control approved chemicals, concentrations, inventory, SDS files, and exceptions.', ['Concentration logs', 'Titration records', 'Inventory', 'SDS library']],
+  equipment: ['Equipment Sanitation Risk', 'Track harborage points, corrosion, damaged seals, hygienic design, and maintenance actions.', ['Risk register', 'Photo evidence', 'Work orders', 'Reinspection']],
+  workforce: ['Sanitation Workforce', 'Manage planned headcount, attendance, assignments, labor hours, and productivity.', ['Headcount plan', 'Attendance', 'Crew assignments', 'Labor variance']],
+  training: ['Training + Competency', 'Control role requirements, SSOP acknowledgements, hands-on verification, and expirations.', ['Training matrix', 'Expirations', 'Assessments', 'Digital signatures']],
+  audits: ['Audit Readiness', 'Organize SQF, BRCGS, customer, internal, FDA, and USDA readiness evidence.', ['Audit calendar', 'Findings', 'Corrective actions', 'Audit packet']],
 }
 
-function Pill({ children, tone = '' }) { return <span className={`cc-pill ${tone}`}>{children}</span> }
+function Status({ children, tone = '' }) {
+  return <span className={`sos-status ${String(tone).toLowerCase().replaceAll(' ', '-')}`}>{children}</span>
+}
+
+function RecordTable({ eyebrow, title, action, columns, rows, onAdd }) {
+  return <section className="sos-panel records-workspace">
+    <div className="sos-heading"><div><p className="eyebrow">{eyebrow}</p><h3>{title}</h3></div><button className="sos-primary" onClick={onAdd}>{action}</button></div>
+    <div className="sos-table-wrap"><table><thead><tr>{columns.map(column => <th key={column}>{column}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)}</tbody></table></div>
+  </section>
+}
 
 export default function AutomationPage() {
-  const initial = loadWorkspace()
-  const [data, setData] = useState({ facilities: [], recalls: [], projects: [] })
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [tab, setTab] = useState('mission')
-  const [selectedFacilityId, setSelectedFacilityId] = useState(initial.selectedFacilityId || '')
-  const [followUps, setFollowUps] = useState(initial.followUps || [])
-  const [drafts, setDrafts] = useState(initial.drafts || [])
-  const [followForm, setFollowForm] = useState({ title: '', type: 'Email', date: plusDays(5), time: '09:00', priority: 'High', objective: '' })
-  const [composer, setComposer] = useState({ mode: 'template', recipient: '', verification: 'Unverified', subject: '', body: '', reviewed: false, template: 'New business introduction' })
-  const [message, setMessage] = useState('')
+  const [module, setModule] = useState('command')
+  const [query, setQuery] = useState('')
+  const [records, setRecords] = useState(initialRecords)
+  const filter = list => list.filter(item => !query || JSON.stringify(item).toLowerCase().includes(query.toLowerCase()))
+  const add = (key, record) => setRecords(current => ({ ...current, [key]: [{ ...record, id: `${key.toUpperCase()}-${Date.now().toString().slice(-6)}` }, ...current[key]] }))
 
-  useEffect(() => {
-    Promise.all([
-      fetch('/api/facilities').then(safeJSON),
-      fetch('/api/recalls').then(safeJSON),
-      fetch('/api/projects').then(safeJSON),
-    ]).then(([facilities, recalls, projects]) => {
-      setData({ facilities: facilities.facilities || [], recalls: recalls.results || [], projects: projects.results || [] })
-    }).catch(err => setError(err.message)).finally(() => setLoading(false))
-  }, [])
+  const alerts = useMemo(() => [
+    ['ATP failure requires re-clean and verification', 'Packaging · Slicer blade hub · 18 minutes ago', 'critical'],
+    ['Master Sanitation item is overdue', 'Line 3 · Packaging conveyor underside', 'critical'],
+    ['Four employee certifications expire in 14 days', 'Chemical handling and LOTO awareness', 'warning'],
+    ['Pre-op release pending on three lines', 'Lines 2, 3, and Spiral Freezer', 'warning'],
+  ], [])
 
-  useEffect(() => {
-    saveWorkspace({ selectedFacilityId, followUps, drafts })
-  }, [selectedFacilityId, followUps, drafts])
-
-  const facilities = data.facilities
-  const selectedFacility = facilities.find(item => String(item.id) === String(selectedFacilityId)) || facilities[0]
-  useEffect(() => { if (!selectedFacilityId && facilities[0]) setSelectedFacilityId(String(facilities[0].id)) }, [facilities, selectedFacilityId])
-
-  const now = new Date()
-  const dueToday = followUps.filter(item => item.status !== 'Completed' && item.date === todayInput())
-  const overdue = followUps.filter(item => item.status !== 'Completed' && item.date && new Date(`${item.date}T${item.time || '23:59'}`) < now && item.date !== todayInput())
-  const upcoming = followUps.filter(item => item.status !== 'Completed' && item.date > todayInput()).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
-  const criticalRecalls = data.recalls.filter(item => ['Critical', 'High'].includes(item.priority)).length
-  const highProjects = data.projects.filter(item => ['Critical', 'High'].includes(item.priority)).length
-  const verifiedDrafts = drafts.filter(item => item.status === 'Ready').length
-
-  const topSignals = useMemo(() => [
-    ...data.recalls.map(item => ({ id: `r-${item.id}`, kind: 'Recall', title: companyName(item), detail: item.reason || item.product || 'Recall signal', priority: item.priority || 'Medium', date: item.report_date || item.date })),
-    ...data.projects.map(item => ({ id: `p-${item.id}`, kind: 'Growth', title: item.title || 'Construction project', detail: item.description || item.stage || 'Growth signal', priority: item.priority || 'Medium', date: item.project_date || item.date })),
-  ].sort((a, b) => ({ Critical: 4, High: 3, Medium: 2, Low: 1 }[b.priority] || 0) - ({ Critical: 4, High: 3, Medium: 2, Low: 1 }[a.priority] || 0) || String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 8), [data])
-
-  function addFollowUp(event) {
-    event.preventDefault()
-    if (!selectedFacility) return
-    const entry = { id: crypto.randomUUID(), ...followForm, facilityId: selectedFacility.id, facilityName: companyName(selectedFacility), status: 'Scheduled', createdAt: new Date().toISOString() }
-    setFollowUps(current => [entry, ...current])
-    setFollowForm(current => ({ ...current, title: '', objective: '', date: plusDays(5) }))
-    setMessage('Follow-up scheduled and saved in this browser.')
-  }
-
-  function completeFollowUp(id) {
-    setFollowUps(current => current.map(item => item.id === id ? { ...item, status: 'Completed', completedAt: new Date().toISOString() } : item))
-  }
-
-  function applyTemplate() {
-    const facility = companyName(selectedFacility)
-    const templates = {
-      'New business introduction': { subject: `Sanitation support for ${facility}`, body: `Hello,\n\nI am reaching out from StartKleen to introduce our food safety and sanitation support capabilities. I would appreciate the opportunity to learn more about ${facility} and discuss whether a plant visit would be useful.\n\nThank you,\nTravis Blevins` },
-      'Recall-related plant visit': { subject: `Plant support conversation for ${facility}`, body: `Hello,\n\nI wanted to introduce myself and request an opportunity to visit ${facility}. StartKleen provides food safety and sanitation support, and I would welcome a transparent conversation about current or future needs. This message does not assume responsibility for any public recall activity.\n\nThank you,\nTravis Blevins` },
-      'Construction or expansion': { subject: `Sanitation planning support for ${facility}`, body: `Hello,\n\nI noticed public information indicating growth activity connected with ${facility}. StartKleen supports food manufacturers with sanitation staffing, transition planning, chemicals, and food safety execution. I would appreciate the opportunity to connect.\n\nThank you,\nTravis Blevins` },
-    }
-    setComposer(current => ({ ...current, ...templates[current.template], reviewed: false }))
-  }
-
-  function generateAI() {
-    const facility = companyName(selectedFacility)
-    const signal = topSignals.find(item => item.title.toLowerCase().includes(facility.toLowerCase()))
-    setComposer(current => ({
-      ...current,
-      subject: `Exploring sanitation support for ${facility}`,
-      body: `Hello,\n\nMy name is Travis Blevins, Regional Manager with StartKleen. I would appreciate the opportunity to connect and learn more about ${facility}. ${signal ? `A public ${signal.kind.toLowerCase()} signal prompted me to review the facility, but I am not making any assumptions beyond the published information.` : 'We are expanding our relationships with food manufacturers in the area.'}\n\nStartKleen is a third-generation food safety and sanitation company supporting more than 106 facilities. We can provide multi-shift sanitation coverage, transition support, chemicals, and transparent cost review when appropriate.\n\nWould you be open to a brief conversation or plant visit?\n\nThank you,\nTravis Blevins`,
-      reviewed: false,
-    }))
-  }
-
-  function saveDraft(status = 'Draft') {
-    if (!selectedFacility) return
-    const draft = { id: crypto.randomUUID(), ...composer, facilityId: selectedFacility.id, facilityName: companyName(selectedFacility), status, createdAt: new Date().toISOString() }
-    setDrafts(current => [draft, ...current])
-    setMessage(status === 'Ready' ? 'Email marked ready after review.' : 'Draft saved.')
-  }
-
-  function openEmail() {
-    if (composer.verification !== 'Verified' || !composer.reviewed || !composer.recipient) return
-    saveDraft('Sent via mail client')
-    window.location.href = `mailto:${encodeURIComponent(composer.recipient)}?subject=${encodeURIComponent(composer.subject)}&body=${encodeURIComponent(composer.body)}`
-  }
-
-  if (loading) return <div className="cc-loading">Loading Santera command center…</div>
-
-  return <div className="command-center">
-    {error && <div className="cc-error">Some live data could not load: {error}</div>}
-    {message && <button className="cc-message" onClick={() => setMessage('')}>{message} ×</button>}
-
-    <section className="cc-hero">
-      <div><p className="eyebrow">SANTERA EXECUTIVE COMMAND CENTER</p><h2>From verified intelligence to the next field action.</h2><p>Manage recalls, opportunities, travel, outreach, and dated follow-ups from one operating workspace.</p></div>
-      <div className="cc-readiness"><strong>{overdue.length + dueToday.length}</strong><span>actions need attention</span></div>
+  return <div className="automation-page sanitation-os">
+    <section className="sos-hero">
+      <div><p className="eyebrow">SANTERA SANITATION OPERATING SYSTEM</p><h2>Food safety execution. Verified every shift.</h2><p>One controlled system for SSOPs, master sanitation, pre-op, NRs, CAPA, verification, chemicals, workforce, audits, documents, integrations, and executive oversight.</p></div>
+      <div className="sos-score"><span>Sanitation health</span><strong>92.4</strong><small>Enterprise score</small></div>
     </section>
 
-    <section className="cc-metrics">
-      <article><span>Critical / high recalls</span><strong>{criticalRecalls}</strong><small>Verified source records</small></article>
-      <article><span>Growth opportunities</span><strong>{highProjects}</strong><small>High-priority projects</small></article>
-      <article><span>Due today</span><strong>{dueToday.length}</strong><small>{overdue.length} overdue</small></article>
-      <article><span>Outreach ready</span><strong>{verifiedDrafts}</strong><small>{drafts.length} saved drafts</small></article>
+    <section className="sos-context">
+      <div><span>Current operator</span><strong>Travis Blevins</strong><small>Regional Manager · StartKleen</small></div>
+      <div><span>Operating scope</span><strong>Enterprise Portfolio</strong><small>All authorized facilities</small></div>
+      <label><span>Search sanitation records</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="SSOP, NR, equipment, document…" /></label>
     </section>
 
-    <nav className="cc-tabs">
-      {['mission', 'followups', 'outreach', 'travel'].map(id => <button className={tab === id ? 'active' : ''} onClick={() => setTab(id)} key={id}>{id === 'followups' ? 'Follow-ups' : id[0].toUpperCase() + id.slice(1)}</button>)}
-    </nav>
+    <nav className="sos-module-nav">{modules.map(([id, label]) => <button key={id} className={module === id ? 'active' : ''} onClick={() => setModule(id)}>{label}</button>)}</nav>
 
-    <div className="cc-facility-select"><label>Active facility<select value={selectedFacilityId} onChange={event => setSelectedFacilityId(event.target.value)}>{facilities.map(item => <option key={item.id} value={item.id}>{companyName(item)} — {locationOf(item)}</option>)}</select></label><div><strong>{companyName(selectedFacility)}</strong><span>{locationOf(selectedFacility)}</span></div></div>
+    {module === 'command' && <>
+      <section className="sos-kpis">
+        {[['Pre-op release', '87%', '3 lines pending', 'warning'], ['Open NRs', '12', '3 critical', 'critical'], ['MSS compliance', '94.6%', 'Above last week', 'success'], ['ATP pass rate', '96.2%', '2 failures tonight', 'warning'], ['Training compliance', '98%', '4 expirations due', 'info'], ['Labor vs plan', '+3.4%', '18 overtime hours', 'warning']].map(([label, value, detail, tone]) => <article className={`sos-kpi ${tone}`} key={label}><span>{label}</span><strong>{value}</strong><small>{detail}</small><i /></article>)}
+      </section>
+      <section className="sos-grid command-grid">
+        <article className="sos-panel span-2"><div className="sos-heading"><div><p className="eyebrow">LIVE SHIFT CONTROL</p><h3>Sanitation release board</h3></div><Status tone="warning">3 pending</Status></div><div className="release-board">{['Raw Processing', 'Cook Room', 'Packaging Line 1', 'Packaging Line 2', 'Packaging Line 3', 'Spiral Freezer'].map((area, index) => <div key={area}><div><strong>{area}</strong><span>{index < 3 ? 'Sanitation complete' : index === 3 ? 'Re-clean in progress' : 'Inspection pending'}</span></div><div className="release-progress"><i style={{ width: `${index < 3 ? 100 : index === 3 ? 74 : 52}%` }} /></div><Status tone={index < 3 ? 'success' : index === 3 ? 'critical' : 'warning'}>{index < 3 ? 'Released' : index === 3 ? 'Hold' : 'Pending'}</Status></div>)}</div></article>
+        <article className="sos-panel"><div className="sos-heading"><div><p className="eyebrow">IMMEDIATE ATTENTION</p><h3>Risk alerts</h3></div></div><div className="alert-list">{alerts.map(([title, meta, tone]) => <div className={tone} key={title}><i /><div><strong>{title}</strong><p>{meta}</p></div></div>)}</div></article>
+        <article className="sos-panel"><div className="sos-heading"><div><p className="eyebrow">NR CONTROL</p><h3>Open nonconformances</h3></div><button onClick={() => setModule('nr')}>Open tracker</button></div><div className="compact-list">{records.nrs.map(item => <div key={item.id}><div><strong>{item.id}</strong><p>{item.finding}</p></div><Status tone={item.severity}>{item.severity}</Status></div>)}</div></article>
+        <article className="sos-panel"><div className="sos-heading"><div><p className="eyebrow">VERIFICATION</p><h3>Latest checks</h3></div><button onClick={() => setModule('verification')}>View all</button></div><div className="compact-list">{records.verification.map(item => <div key={item.id}><div><strong>{item.location}</strong><p>{item.type} · {item.result}</p></div><Status tone={item.status === 'Pass' ? 'success' : 'critical'}>{item.status}</Status></div>)}</div></article>
+      </section>
+    </>}
 
-    {tab === 'mission' && <section className="cc-grid mission-grid">
-      <article className="cc-panel daily-brief"><p className="eyebrow">DAILY MISSION</p><h3>Good morning, Travis.</h3><p>You have <b>{overdue.length}</b> overdue follow-ups, <b>{dueToday.length}</b> due today, <b>{criticalRecalls}</b> critical or high recall records, and <b>{highProjects}</b> high-priority growth signals.</p><div className="brief-actions"><button onClick={() => setTab('followups')}>Work follow-ups</button><button onClick={() => setTab('outreach')}>Create outreach</button><button onClick={() => setTab('travel')}>Plan travel</button></div></article>
-      <article className="cc-panel"><div className="cc-heading"><div><p className="eyebrow">VERIFIED INTELLIGENCE</p><h3>Top signals</h3></div><span>{topSignals.length} shown</span></div><div className="signal-list">{topSignals.map(item => <div key={item.id}><Pill tone={item.priority.toLowerCase()}>{item.priority}</Pill><div><strong>{item.title}</strong><p>{item.kind} · {item.detail}</p></div></div>)}</div></article>
-      <article className="cc-panel"><div className="cc-heading"><div><p className="eyebrow">TODAY + OVERDUE</p><h3>Action queue</h3></div></div>{[...overdue, ...dueToday].length ? <div className="follow-list">{[...overdue, ...dueToday].slice(0, 7).map(item => <div key={item.id}><button className="check" onClick={() => completeFollowUp(item.id)}>✓</button><div><strong>{item.title}</strong><p>{item.facilityName} · {item.date} {item.time}</p></div><Pill tone={item.date < todayInput() ? 'critical' : 'high'}>{item.date < todayInput() ? 'Overdue' : 'Today'}</Pill></div>)}</div> : <p className="cc-empty">No due follow-ups. Schedule the next action for the selected facility.</p>}</article>
-    </section>}
+    {module === 'ssops' && <RecordTable eyebrow="CONTROLLED PROCEDURES" title="SSOP Library" action="Create SSOP" columns={['ID', 'Procedure', 'Area', 'Frequency', 'Revision', 'Owner', 'Status']} rows={filter(records.ssops).map(x => [x.id, x.title, x.area, x.frequency, `Rev ${x.revision}`, x.owner, <Status tone={x.status === 'Approved' ? 'success' : 'warning'}>{x.status}</Status>])} onAdd={() => add('ssops', { title: 'New sanitation procedure', area: 'Unassigned', frequency: 'Daily', revision: '1', owner: 'Travis Blevins', status: 'Draft' })} />}
+    {module === 'mss' && <RecordTable eyebrow="FREQUENCY + ACCOUNTABILITY" title="Master Sanitation Schedule" action="Schedule task" columns={['ID', 'Task', 'Area', 'Due', 'Assigned', 'Risk', 'Status']} rows={filter(records.mss).map(x => [x.id, x.task, x.area, x.due, x.assignee, <Status tone={x.risk}>{x.risk}</Status>, <Status tone={x.status === 'Overdue' ? 'critical' : 'warning'}>{x.status}</Status>])} onAdd={() => add('mss', { task: 'New master sanitation task', area: 'Unassigned', due: new Date().toISOString().slice(0, 10), assignee: 'Travis Blevins', risk: 'Medium', status: 'Scheduled' })} />}
+    {module === 'nr' && <RecordTable eyebrow="NONCONFORMANCE TO EFFECTIVENESS" title="NR + CAPA Control" action="Create NR" columns={['NR', 'Finding', 'Area', 'Severity', 'Owner', 'Due', 'Workflow']} rows={filter(records.nrs).map(x => [x.id, x.finding, x.area, <Status tone={x.severity}>{x.severity}</Status>, x.owner, x.due, x.status])} onAdd={() => add('nrs', { finding: 'New sanitation nonconformance', area: 'Unassigned', severity: 'High', owner: 'Travis Blevins', due: new Date().toISOString().slice(0, 10), status: 'Investigation' })} />}
+    {module === 'verification' && <RecordTable eyebrow="ATP · ALLERGEN · MICRO" title="Sanitation Verification" action="Record result" columns={['Record', 'Type', 'Location', 'Result', 'Threshold', 'Time', 'Status']} rows={filter(records.verification).map(x => [x.id, x.type, x.location, x.result, x.threshold, x.time, <Status tone={x.status === 'Pass' ? 'success' : 'critical'}>{x.status}</Status>])} onAdd={() => add('verification', { type: 'ATP', location: 'New sample location', result: 'Pending', threshold: '30 RLU', status: 'Pending', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })} />}
+    {module === 'documents' && <RecordTable eyebrow="VERSIONED SANITATION RECORDS" title="Controlled Documents" action="Upload document" columns={['Document', 'Title', 'Category', 'Revision', 'Owner', 'Status']} rows={filter(records.documents).map(x => [x.id, x.title, x.category, `Rev ${x.revision}`, x.owner, <Status tone={x.status === 'Effective' ? 'success' : 'warning'}>{x.status}</Status>])} onAdd={() => add('documents', { title: 'New controlled document', category: 'Program', revision: '1', owner: 'Travis Blevins', status: 'Draft' })} />}
 
-    {tab === 'followups' && <section className="cc-grid two-column">
-      <article className="cc-panel"><div className="cc-heading"><div><p className="eyebrow">RELATIONSHIP AUTOMATION</p><h3>Scheduled follow-ups</h3></div><span>{followUps.filter(item => item.status !== 'Completed').length} open</span></div><div className="follow-list">{[...overdue, ...dueToday, ...upcoming].map(item => <div key={item.id}><button className="check" onClick={() => completeFollowUp(item.id)}>✓</button><div><strong>{item.title}</strong><p>{item.facilityName} · {item.type} · {item.date} at {item.time}</p><small>{item.objective}</small></div><Pill tone={item.date < todayInput() ? 'critical' : item.priority.toLowerCase()}>{item.date < todayInput() ? 'Overdue' : item.priority}</Pill></div>)}</div></article>
-      <article className="cc-panel sticky"><h3>Schedule follow-up</h3><form className="cc-form" onSubmit={addFollowUp}><label>Title<input required value={followForm.title} onChange={e => setFollowForm({ ...followForm, title: e.target.value })} placeholder="Follow up after introduction" /></label><label>Type<select value={followForm.type} onChange={e => setFollowForm({ ...followForm, type: e.target.value })}><option>Email</option><option>Phone call</option><option>Plant visit</option><option>Proposal</option><option>Recall follow-up</option><option>Construction update</option></select></label><div className="form-row"><label>Date<input type="date" required value={followForm.date} onChange={e => setFollowForm({ ...followForm, date: e.target.value })} /></label><label>Time<input type="time" required value={followForm.time} onChange={e => setFollowForm({ ...followForm, time: e.target.value })} /></label></div><label>Priority<select value={followForm.priority} onChange={e => setFollowForm({ ...followForm, priority: e.target.value })}><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select></label><label>Objective<textarea rows="3" value={followForm.objective} onChange={e => setFollowForm({ ...followForm, objective: e.target.value })} /></label><button className="primary">Schedule follow-up</button></form></article>
-    </section>}
+    {foundations[module] && <section className="sos-grid foundation-grid"><article className="sos-panel foundation-hero"><p className="eyebrow">SANITATION MODULE</p><h3>{foundations[module][0]}</h3><p>{foundations[module][1]}</p><button className="sos-primary">Create first record</button></article>{foundations[module][2].map((item, index) => <article className="sos-panel foundation-card" key={item}><span>0{index + 1}</span><h3>{item}</h3><p>Structured records, evidence, ownership, due dates, approvals, and full history.</p></article>)}</section>}
 
-    {tab === 'outreach' && <section className="cc-grid outreach-grid">
-      <article className="cc-panel composer"><div className="cc-heading"><div><p className="eyebrow">VERIFIED OUTREACH</p><h3>Email composer</h3></div><Pill tone={composer.verification === 'Verified' ? 'success' : 'high'}>{composer.verification}</Pill></div><div className="mode-switch">{[['template', 'Use template'], ['manual', 'Write new'], ['ai', 'Generate with AI']].map(([id, label]) => <button className={composer.mode === id ? 'active' : ''} onClick={() => setComposer({ ...composer, mode: id, reviewed: false })} key={id}>{label}</button>)}</div>{composer.mode === 'template' && <div className="template-row"><select value={composer.template} onChange={e => setComposer({ ...composer, template: e.target.value })}><option>New business introduction</option><option>Recall-related plant visit</option><option>Construction or expansion</option></select><button onClick={applyTemplate}>Apply template</button></div>}{composer.mode === 'ai' && <button className="ai-button" onClick={generateAI}>Generate grounded draft from selected facility</button>}<div className="cc-form"><div className="form-row"><label>Recipient email<input type="email" value={composer.recipient} onChange={e => setComposer({ ...composer, recipient: e.target.value, reviewed: false })} placeholder="verified@company.com" /></label><label>Verification<select value={composer.verification} onChange={e => setComposer({ ...composer, verification: e.target.value, reviewed: false })}><option>Unverified</option><option>Likely valid</option><option>Verified</option><option>Invalid</option><option>Previously bounced</option><option>Do not contact</option></select></label></div><label>Subject<input value={composer.subject} onChange={e => setComposer({ ...composer, subject: e.target.value, reviewed: false })} /></label><label>Message<textarea rows="13" value={composer.body} onChange={e => setComposer({ ...composer, body: e.target.value, reviewed: false })} /></label><label className="review-check"><input type="checkbox" checked={composer.reviewed} onChange={e => setComposer({ ...composer, reviewed: e.target.checked })} /> I reviewed the recipient, facts, subject, and final message.</label><div className="composer-actions"><button onClick={() => saveDraft('Draft')}>Save draft</button><button onClick={() => saveDraft('Ready')} disabled={!composer.reviewed || composer.verification !== 'Verified'}>Mark ready</button><button className="primary" onClick={openEmail} disabled={!composer.reviewed || composer.verification !== 'Verified' || !composer.recipient}>Send with mail client</button></div></div><p className="guardrail">Santera never labels a guessed address as verified. AI drafts require human review. Connected one-click sending will require an approved email provider.</p></article>
-      <article className="cc-panel"><div className="cc-heading"><div><p className="eyebrow">OUTREACH QUEUE</p><h3>Saved messages</h3></div><span>{drafts.length}</span></div><div className="draft-list">{drafts.slice(0, 10).map(item => <div key={item.id}><div><strong>{item.subject || 'Untitled email'}</strong><p>{item.facilityName} · {item.recipient || 'No recipient'}</p></div><Pill tone={item.status === 'Ready' ? 'success' : ''}>{item.status}</Pill></div>)}</div></article>
-    </section>}
-
-    {tab === 'travel' && <section className="cc-grid travel-grid">
-      <article className="cc-panel travel-hero"><p className="eyebrow">FIELD TRAVEL INTELLIGENCE</p><h3>{companyName(selectedFacility)}</h3><p>{[selectedFacility?.address, selectedFacility?.city, selectedFacility?.state].filter(Boolean).join(', ') || 'Add a complete facility address to improve travel results.'}</p><a href={mapSearch('directions', selectedFacility)} target="_blank" rel="noreferrer">Open facility area map</a></article>
-      {[['Airports', 'commercial airport'], ['Hotels', 'hotel'], ['Restaurants', 'restaurant'], ['Short-term rentals', 'vacation rental'], ['Rental cars', 'rental car']].map(([title, query]) => <article className="cc-panel travel-card" key={title}><div className="travel-icon">{title.slice(0, 1)}</div><h3>{title}</h3><p>Search verified nearby options, distance, drive time, phone, website, and map details.</p><a href={mapSearch(query, selectedFacility)} target="_blank" rel="noreferrer">Find nearby {title.toLowerCase()}</a></article>)}
-      <article className="cc-panel travel-note"><h3>Trip planning workflow</h3><p>Select facilities in Route Planner, then use this workspace to identify arrival and departure airports, central lodging, restaurants, short-term rentals, and rental cars. Live prices and availability are not shown until approved travel sources are connected.</p></article>
+    {module === 'integrations' && <section className="sos-grid integrations-grid">
+      <article className="sos-panel foundation-hero"><p className="eyebrow">CONNECTED WORKSPACE</p><h3>Enterprise Integration Center</h3><p>Connect Santera to the tools used by sanitation leaders without losing the controlled sanitation record.</p><button className="sos-primary">Configure Microsoft 365</button></article>
+      {[['Microsoft 365', 'Outlook, Teams, Entra ID, SharePoint and OneDrive', 'Planned'], ['Outlook Calendar', 'Plant visits, audits, meetings and follow-ups', 'Planned'], ['Apple Calendar', '.ics export and secure subscription feeds', 'Foundation ready'], ['PDF Engine', 'Controlled SSOP, CAPA, audit and executive reports', 'Foundation ready']].map(([name, detail, status]) => <article className="sos-panel integration-card" key={name}><div className="integration-mark">{name.slice(0, 1)}</div><div><h3>{name}</h3><p>{detail}</p></div><Status tone={status === 'Foundation ready' ? 'success' : 'warning'}>{status}</Status></article>)}
     </section>}
   </div>
 }
