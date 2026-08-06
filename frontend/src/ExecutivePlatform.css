@@ -1903,3 +1903,220 @@ body,
 ) {
   color: #d8b76a !important;
 }
+
+/* Shell theme lock: remove older green/white sidebar states that can win on hover. */
+.cc-shell {
+  --cc-bg: #050609;
+  --cc-panel: #0d1016;
+  --cc-panel-2: #141922;
+  --cc-panel-3: #1d232d;
+  --cc-line: rgba(190, 199, 211, .18);
+  --cc-line-strong: rgba(216, 183, 106, .38);
+  --cc-text: #f4f6f8;
+  --cc-muted: #8a93a0;
+  --cc-accent: #d8b76a;
+  --cc-blue: #93a4ba;
+}
+
+.cc-shell,
+.cc-shell .cc-main-column,
+.cc-shell .cc-workspace {
+  background:
+    radial-gradient(circle at 16% 0%, rgba(214, 221, 231, .075), transparent 30%),
+    linear-gradient(180deg, #050609 0%, #0b0e14 52%, #050609 100%) !important;
+}
+
+.cc-shell .cc-sidebar,
+.cc-shell .cc-sidebar.is-mobile-open {
+  background:
+    linear-gradient(180deg, rgba(10, 12, 17, .995), rgba(5, 6, 9, .995)) !important;
+  border-right: 1px solid rgba(190, 199, 211, .16) !important;
+  box-shadow:
+    inset -1px 0 rgba(255, 255, 255, .035),
+    18px 0 42px rgba(0, 0, 0, .34) !important;
+  scrollbar-color: rgba(190, 199, 211, .24) transparent !important;
+}
+
+.cc-shell .cc-sidebar::-webkit-scrollbar-thumb,
+.cc-shell .cc-sidebar:hover::-webkit-scrollbar-thumb,
+.cc-shell .cc-sidebar::-webkit-scrollbar-thumb:hover {
+  background: rgba(190, 199, 211, .24) !important;
+  background-clip: padding-box !important;
+}
+
+.cc-shell .cc-brand {
+  background: rgba(5, 6, 9, .32) !important;
+  border-bottom: 1px solid rgba(190, 199, 211, .16) !important;
+}
+
+.cc-shell .cc-brand__mark,
+.cc-shell .cc-footer-brand__icon,
+.cc-shell .cc-profile > span {
+  color: #07080a !important;
+  background: linear-gradient(135deg, #f4d98d, #b9943d) !important;
+  border-color: rgba(216, 183, 106, .36) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .22),
+    0 10px 26px rgba(216, 183, 106, .16) !important;
+}
+
+.cc-shell .cc-brand__copy strong,
+.cc-shell .cc-footer-brand__copy strong,
+.cc-shell .cc-profile strong {
+  color: #f4f6f8 !important;
+}
+
+.cc-shell .cc-brand__copy span,
+.cc-shell .cc-footer-brand__copy small,
+.cc-shell .cc-profile small {
+  color: #8a93a0 !important;
+}
+
+.cc-shell .cc-nav {
+  background: transparent !important;
+}
+
+.cc-shell .cc-nav button,
+.cc-shell .cc-nav button:visited {
+  color: #aeb7c3 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.cc-shell .cc-nav button:hover,
+.cc-shell .cc-nav button:focus-visible {
+  color: #ffffff !important;
+  background:
+    linear-gradient(90deg, rgba(190, 199, 211, .095), rgba(190, 199, 211, .04)) !important;
+  border-color: rgba(190, 199, 211, .16) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035) !important;
+  outline-color: rgba(216, 183, 106, .54) !important;
+}
+
+.cc-shell .cc-nav button.is-active,
+.cc-shell .cc-nav button.is-active:hover,
+.cc-shell .cc-nav button.is-active:focus-visible {
+  color: #ffffff !important;
+  background:
+    linear-gradient(90deg, rgba(216, 183, 106, .18), rgba(190, 199, 211, .075)) !important;
+  border-color: rgba(216, 183, 106, .34) !important;
+  box-shadow:
+    inset 3px 0 0 #d8b76a,
+    0 10px 28px rgba(0, 0, 0, .26) !important;
+}
+
+.cc-shell .cc-nav button svg {
+  color: currentColor !important;
+}
+
+.cc-shell .cc-nav button em {
+  color: #080a0e !important;
+  background: linear-gradient(135deg, #e4e8ee, #d8b76a) !important;
+  border: 1px solid rgba(216, 183, 106, .4) !important;
+}
+
+.cc-shell .cc-sidebar__footer {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(190, 199, 211, .035)) !important;
+  border-top: 1px solid rgba(190, 199, 211, .14) !important;
+}
+
+.cc-shell .cc-footer-brand,
+.cc-shell .cc-footer-brand:hover,
+.cc-shell .cc-footer-brand:focus-visible {
+  color: #f4f6f8 !important;
+  background:
+    linear-gradient(145deg, rgba(28, 33, 40, .9), rgba(12, 15, 19, .92)) !important;
+  border-color: rgba(190, 199, 211, .18) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .045),
+    0 12px 28px rgba(0, 0, 0, .18) !important;
+}
+
+.cc-shell .cc-topbar {
+  background: rgba(7, 9, 13, .92) !important;
+  border-bottom: 1px solid rgba(190, 199, 211, .16) !important;
+}
+
+.cc-shell .cc-topbar__heading p,
+.cc-shell .cc-topbar__heading small,
+.cc-shell .cc-topbar__heading > span {
+  color: #d8b76a !important;
+}
+
+.cc-shell .cc-global-search,
+.cc-shell .cc-page-search,
+.cc-shell .cc-icon-button,
+.cc-shell .cc-profile,
+.cc-shell .cc-topbar__actions > button:not(.cc-profile),
+.cc-shell .cc-topbar__actions > button:not(.cc-profile):first-of-type {
+  color: #b7c0cb !important;
+  background:
+    linear-gradient(145deg, rgba(28, 33, 40, .9), rgba(12, 15, 19, .92)) !important;
+  border-color: rgba(190, 199, 211, .18) !important;
+  box-shadow: none !important;
+}
+
+.cc-shell .cc-global-search:hover,
+.cc-shell .cc-page-search:hover,
+.cc-shell .cc-icon-button:hover,
+.cc-shell .cc-profile:hover,
+.cc-shell .cc-topbar__actions > button:not(.cc-profile):hover,
+.cc-shell .cc-topbar__actions > button:not(.cc-profile):first-of-type:hover {
+  color: #ffffff !important;
+  background:
+    linear-gradient(145deg, rgba(40, 46, 55, .95), rgba(16, 19, 24, .96)) !important;
+  border-color: rgba(216, 183, 106, .38) !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .2) !important;
+}
+
+.cc-shell .cc-topbar__actions > button:not(.cc-profile):nth-of-type(2)::after {
+  content: none !important;
+}
+
+.cc-shell .cc-refresh,
+.cc-shell .cc-refresh:hover {
+  color: #080a0e !important;
+  background: linear-gradient(135deg, #e4e8ee, #d8b76a) !important;
+  border-color: rgba(216, 183, 106, .48) !important;
+}
+
+.cc-shell .cc-notification-dot {
+  background: #f87171 !important;
+  border-color: #11151b !important;
+  box-shadow: none !important;
+}
+
+.cc-shell .cc-statusbar,
+.cc-shell .cc-statusbar > span,
+.cc-shell .cc-statusbar > div,
+.cc-shell .cc-statusbar > button,
+.cc-shell .cc-statusbar > span:hover,
+.cc-shell .cc-statusbar > div:hover,
+.cc-shell .cc-statusbar > button:hover {
+  color: #8a93a0 !important;
+  background:
+    linear-gradient(145deg, rgba(28, 33, 40, .74), rgba(12, 15, 19, .76)) !important;
+  border-color: rgba(190, 199, 211, .14) !important;
+}
+
+.cc-shell .cc-statusbar > span::before,
+.cc-shell .cc-statusbar > div::before,
+.cc-shell .cc-statusbar > button::before,
+.cc-shell .cc-statusbar i.is-online {
+  background: #d8b76a !important;
+  box-shadow: 0 0 0 2px rgba(216, 183, 106, .11) !important;
+}
+
+.cc-shell .cc-command,
+.cc-shell .cc-command__list button {
+  background: #101419 !important;
+  border-color: rgba(190, 199, 211, .18) !important;
+}
+
+.cc-shell .cc-command__list button:hover {
+  color: #ffffff !important;
+  background: rgba(190, 199, 211, .08) !important;
+  border-color: rgba(216, 183, 106, .24) !important;
+}
