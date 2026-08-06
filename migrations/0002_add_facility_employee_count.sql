@@ -1,2 +1,4 @@
-ALTER TABLE facilities
-ADD COLUMN employee_count INTEGER DEFAULT 0;
+-- Compatibility marker.
+-- The remote Santera database already has facilities.employee_count from the
+-- baseline schema, so this migration must be a no-op when Wrangler's migration
+-- tracker is empty.
