@@ -55,6 +55,12 @@ function recommendedAction(factors, facility) {
   const names = new Set(factors.filter(item => item.points > 0).map(item => item.key))
   const status = asText(facility.status || facility.stage)
 
+  if (names.has('sanitation-concern') && names.has('recent-recall')) {
+    return 'Prepare a food-safety and sanitation-risk briefing, then request a plant visit with FSQA and Operations.'
+  }
+  if (names.has('sanitation-concern')) {
+    return 'Qualify sanitation pain points and propose an assessment focused on risk reduction and execution control.'
+  }
   if (names.has('recent-recall') && names.has('verified-contacts')) {
     return 'Contact the highest-confidence operations or FSQA decision maker and request a plant visit.'
   }
@@ -103,6 +109,23 @@ export function scoreFacilityOpportunity({
   const employeeCount = asNumber(
     facility.employee_count || facility.employees || facility.estimated_employees
   )
+  const sanitationHealthScore = asNumber(
+    facility.sanitation_health_score ?? facility.sanitation_score,
+    100
+  )
+  const foodSafetyScore = asNumber(
+    facility.food_safety_score ?? facility.foodSafetyScore,
+    100
+  )
+  const auditReadinessScore = asNumber(
+    facility.audit_readiness_score ?? facility.auditReadinessScore,
+    100
+  )
+  const openSanitationRecords =
+    asNumber(facility.open_nrs) +
+    asNumber(facility.open_capas) +
+    asNumber(facility.overdue_mss_tasks) +
+    asNumber(facility.open_sanitation_concerns)
   const status = asText(facility.status || facility.stage)
   const lastContactDays = daysSince(
     facility.last_contact_at || facility.last_contact_date || facility.updated_at,
@@ -126,6 +149,25 @@ export function scoreFacilityOpportunity({
   if (latestProjectDays !== undefined) {
     const points = latestProjectDays <= 90 ? 20 : latestProjectDays <= 365 ? 15 : 8
     add('construction', 'Construction or expansion', points, `${matchingProjects.length} matching project signal${matchingProjects.length === 1 ? '' : 's'}`)
+  }
+
+  if (openSanitationRecords >= 10) {
+    add('sanitation-concern', 'Sanitation concern load', 18, `${openSanitationRecords} open NRs, CAPAs, MSS, or sanitation concerns`)
+  } else if (openSanitationRecords >= 4) {
+    add('sanitation-concern', 'Sanitation concern load', 13, `${openSanitationRecords} open sanitation records`)
+  } else if (openSanitationRecords > 0) {
+    add('sanitation-concern', 'Sanitation concern load', 7, `${openSanitationRecords} open sanitation record${openSanitationRecords === 1 ? '' : 's'}`)
+  }
+
+  const weakestProgramScore = Math.min(
+    sanitationHealthScore,
+    foodSafetyScore,
+    auditReadinessScore
+  )
+  if (weakestProgramScore < 70) {
+    add('sanitation-concern', 'Program risk score', 14, `Weakest sanitation or food-safety score is ${weakestProgramScore}`)
+  } else if (weakestProgramScore < 82) {
+    add('sanitation-concern', 'Program risk score', 8, `Weakest sanitation or food-safety score is ${weakestProgramScore}`)
   }
 
   if (employeeCount >= 1000) add('large-workforce', 'Large workforce', 18, `${employeeCount.toLocaleString()} employees`)
@@ -165,6 +207,10 @@ export function scoreFacilityOpportunity({
       verifiedContacts,
       employeeCount,
       lastContactDays,
+      openSanitationRecords,
+      sanitationHealthScore,
+      foodSafetyScore,
+      auditReadinessScore,
     },
   }
 }

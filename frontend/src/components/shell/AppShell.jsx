@@ -2,17 +2,21 @@ import { useEffect, useMemo, useState } from 'react'
 import './AppShell.css'
 
 const NAV_ITEMS = [
-  ['dashboard', 'Home', 'home'],
-  ['construction', 'Expansion Intelligence', 'factory'],
-  ['map', 'GIS Intelligence', 'map'],
+  ['dashboard', 'Exec Command', 'home'],
+  ['mission', 'Mission Control', 'target'],
+  ['map', 'GIS Map', 'map'],
+  ['territories', 'Territories', 'layers'],
   ['facilities', 'Plants', 'building'],
   ['crm', 'CRM', 'users'],
+  ['calendar', 'Calendar', 'calendar'],
+  ['integrations', 'Integrations', 'plug'],
+  ['industry', 'Industry Sources', 'book'],
   ['route', 'Route Center', 'route'],
-  ['territories', 'Territories', 'layers'],
   ['recalls', 'Recall Intelligence', 'alert'],
-  ['analytics', 'Analytics', 'chart'],
-  ['reports', 'Reports', 'document'],
-  ['admin', 'Administration', 'settings'],
+  ['construction', 'Expansion Intel', 'factory'],
+  ['automation', 'Sanitation OS', 'chart'],
+  ['admin', 'Team & Admin', 'settings'],
+  ['reports', 'Data & License', 'shield'],
 ]
 
 function Icon({ name, size = 18 }) {
@@ -27,6 +31,11 @@ function Icon({ name, size = 18 }) {
     alert: <><path d="M10.3 2.9 1.8 17a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 2.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></>,
     chart: <><path d="M3 3v18h18"/><path d="m7 16 4-5 4 3 5-7"/></>,
     document: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></>,
+    calendar: <><path d="M8 2v4M16 2v4M3 10h18"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></>,
+    plug: <><path d="M12 22v-5M9 8V2M15 8V2M7 8h10v4a5 5 0 0 1-10 0Z"/><path d="M12 17a5 5 0 0 0 5-5"/></>,
+    shield: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-5"/></>,
+    target: <><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></>,
+    book: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H21"/><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H21v20H6.5A2.5 2.5 0 0 1 4 19.5Z"/><path d="M8 7h9M8 11h7"/></>,
     settings: <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.09A1.7 1.7 0 0 0 9 19.35a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.63 15 1.7 1.7 0 0 0 3.07 14H3v-4h.09A1.7 1.7 0 0 0 4.65 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.63 1.7 1.7 0 0 0 10 3.07V3h4v.09A1.7 1.7 0 0 0 15 4.65a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.37 9 1.7 1.7 0 0 0 20.93 10H21v4h-.09A1.7 1.7 0 0 0 19.4 15Z"/></>,
     search: <><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></>,
     bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></>,
@@ -91,7 +100,7 @@ export default function AppShell({
   children,
   rightPanel,
 }) {
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
 
@@ -182,9 +191,9 @@ export default function AppShell({
                 <input value={search || ''} onChange={event => setSearch(event.target.value)} placeholder="Filter this workspace…" />
               </label>
             )}
-            {onRefresh && <button className="cc-refresh" type="button" onClick={onRefresh} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh'}</button>}
-            <button className="cc-icon-button" type="button" aria-label="Notifications"><Icon name="bell" /><span className="cc-notification-dot" /></button>
-            <button className="cc-profile" type="button" aria-label="User profile">
+            {onRefresh && <button className="cc-refresh" type="button" onClick={onRefresh} disabled={refreshing}>{refreshing ? 'Syncing…' : 'Sync Data'}</button>}
+            <button className="cc-icon-button" type="button" aria-label="Notifications" onClick={() => navigate('admin')}><Icon name="bell" /><span className="cc-notification-dot" /></button>
+            <button className="cc-profile" type="button" aria-label="User profile" onClick={() => navigate('admin')}>
               <span>TB</span>
               <div>
                 <strong>Travis Blevins</strong>

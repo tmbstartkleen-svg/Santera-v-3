@@ -23,7 +23,7 @@
       transparent 59%
     ),
     conic-gradient(
-      #5ee3ad var(--opportunity-progress),
+      #d8b76a var(--opportunity-progress),
       rgba(255, 255, 255, 0.08) 0
     );
 }

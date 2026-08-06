@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import './ExecutiveCommandLayer.css'
 
 const COMMANDS = [
   ['growth', 'Open Growth Command', 'Review FDA/USDA recalls, construction, and expansion signals'],

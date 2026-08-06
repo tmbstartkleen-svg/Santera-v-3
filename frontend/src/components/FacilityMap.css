@@ -1,12 +1,12 @@
 .facility-map-page {
-  --map-bg: #07110f;
-  --map-panel: #0c1916;
-  --map-panel-2: #11231e;
-  --map-border: rgba(129, 238, 187, 0.15);
-  --map-text: #ecfff6;
-  --map-muted: #90a9a0;
-  --map-green: #39d98a;
-  --map-gold: #d6b35a;
+  --map-bg: #050608;
+  --map-panel: #101419;
+  --map-panel-2: #171c22;
+  --map-border: rgba(169, 178, 191, 0.17);
+  --map-text: #f4f6f8;
+  --map-muted: #8e98a6;
+  --map-steel: #aeb7c3;
+  --map-gold: #d8b76a;
   display: grid;
   gap: 18px;
   color: var(--map-text);
@@ -21,15 +21,15 @@
   border: 1px solid var(--map-border);
   border-radius: 20px;
   background:
-    radial-gradient(circle at 88% 12%, rgba(57, 217, 138, 0.14), transparent 32%),
-    linear-gradient(145deg, #0d1d19, #08120f);
+    radial-gradient(circle at 88% 12%, rgba(216, 183, 106, 0.1), transparent 32%),
+    linear-gradient(145deg, #181d24, #0a0d11);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.3);
 }
 
 .facility-map-page__eyebrow,
 .facility-map-kicker {
   margin: 0 0 7px;
-  color: var(--map-green);
+  color: var(--map-steel);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.14em;
@@ -57,10 +57,10 @@
   align-items: center;
   white-space: nowrap;
   padding: 10px 13px;
-  border: 1px solid rgba(57, 217, 138, 0.25);
+  border: 1px solid rgba(216, 183, 106, 0.25);
   border-radius: 999px;
-  color: #baffdc;
-  background: rgba(57, 217, 138, 0.08);
+  color: #f2dfac;
+  background: rgba(216, 183, 106, 0.08);
   font-size: 0.78rem;
   font-weight: 800;
 }
@@ -69,8 +69,8 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--map-green);
-  box-shadow: 0 0 0 5px rgba(57, 217, 138, 0.12), 0 0 16px rgba(57, 217, 138, 0.75);
+  background: var(--map-steel);
+  box-shadow: 0 0 0 5px rgba(216, 183, 106, 0.12), 0 0 16px rgba(216, 183, 106, 0.42);
 }
 
 .facility-map-stats {
@@ -83,7 +83,7 @@
   padding: 18px 20px;
   border: 1px solid var(--map-border);
   border-radius: 16px;
-  background: linear-gradient(150deg, #10231e, #0a1714);
+  background: linear-gradient(150deg, #181d24, #0a0d11);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
@@ -115,7 +115,7 @@
   padding: 16px;
   border: 1px solid var(--map-border);
   border-radius: 16px;
-  background: rgba(12, 25, 22, 0.92);
+  background: rgba(16, 20, 25, 0.92);
 }
 
 .facility-map-toolbar label {
@@ -150,23 +150,23 @@
 
 .facility-map-toolbar button {
   padding: 0 16px;
-  border-color: rgba(57, 217, 138, 0.32);
-  color: #baffdc;
-  background: rgba(57, 217, 138, 0.08);
+  border-color: rgba(216, 183, 106, 0.32);
+  color: #f2dfac;
+  background: rgba(216, 183, 106, 0.08);
   cursor: pointer;
   font-weight: 800;
 }
 
 .facility-map-toolbar button:hover,
 .facility-map-toolbar button.is-active {
-  background: rgba(57, 217, 138, 0.18);
+  background: rgba(216, 183, 106, 0.18);
 }
 
 .facility-map-opportunities {
   overflow: hidden;
   border: 1px solid var(--map-border);
   border-radius: 18px;
-  background: linear-gradient(145deg, #0d1d19, #091411);
+  background: linear-gradient(145deg, #181d24, #0a0d11);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.24);
 }
 
@@ -176,7 +176,7 @@
   gap: 24px;
   align-items: end;
   padding: 18px 20px;
-  border-bottom: 1px solid rgba(129, 238, 187, 0.1);
+  border-bottom: 1px solid rgba(169, 178, 191, 0.12);
 }
 
 .facility-map-opportunities__heading h3 {
@@ -204,8 +204,8 @@
   min-width: 0;
   padding: 14px 16px;
   border: 0;
-  border-right: 1px solid rgba(129, 238, 187, 0.08);
-  border-bottom: 1px solid rgba(129, 238, 187, 0.08);
+  border-right: 1px solid rgba(169, 178, 191, 0.1);
+  border-bottom: 1px solid rgba(169, 178, 191, 0.1);
   color: var(--map-text);
   background: transparent;
   cursor: pointer;
@@ -213,7 +213,7 @@
 }
 
 .facility-map-opportunity-list > button:hover {
-  background: rgba(57, 217, 138, 0.06);
+  background: rgba(216, 183, 106, 0.08);
 }
 
 .facility-map-opportunity-rank {
@@ -245,12 +245,12 @@
 
 .facility-map-opportunity-name small {
   margin-top: 3px;
-  color: #7f978e;
+  color: #8e98a6;
 }
 
 .facility-map-opportunity-reason {
   overflow: hidden;
-  color: #a9bcb5;
+  color: #bcc4ce;
   font-size: 0.78rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -262,10 +262,10 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid rgba(57, 217, 138, 0.28);
+  border: 1px solid rgba(216, 183, 106, 0.28);
   border-radius: 12px;
-  color: #dffff0;
-  background: linear-gradient(145deg, rgba(57, 217, 138, 0.17), rgba(57, 217, 138, 0.05));
+  color: #f2dfac;
+  background: linear-gradient(145deg, rgba(216, 183, 106, 0.17), rgba(216, 183, 106, 0.05));
   font-weight: 900;
 }
 
@@ -283,7 +283,7 @@
   padding: 18px;
   border: 1px solid var(--map-border);
   border-radius: 18px;
-  background: linear-gradient(180deg, #0d1d19, #08120f);
+  background: linear-gradient(180deg, #181d24, #0a0d11);
 }
 
 .facility-map-layers h3 {
@@ -299,18 +299,18 @@
   align-items: center;
   width: 100%;
   padding: 12px;
-  border: 1px solid rgba(148, 185, 170, 0.14);
+  border: 1px solid rgba(169, 178, 191, 0.14);
   border-radius: 11px;
-  color: #9bb0a8;
+  color: #bcc4ce;
   background: rgba(255, 255, 255, 0.018);
   cursor: pointer;
   text-align: left;
 }
 
 .facility-map-layers > button.is-active {
-  border-color: rgba(57, 217, 138, 0.32);
+  border-color: rgba(216, 183, 106, 0.32);
   color: #effff7;
-  background: rgba(57, 217, 138, 0.08);
+  background: rgba(216, 183, 106, 0.08);
 }
 
 .facility-map-layers > button strong {

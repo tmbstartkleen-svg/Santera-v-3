@@ -1,4 +1,5 @@
 const START_DATE = '20260301';
+const USDA_API_ENDPOINT = 'https://www.fsis.usda.gov/fsis/api/recall/v/1?format=json';
 const USDA_PAGE_ENDPOINT = 'https://r.jina.ai/https://www.fsis.usda.gov/recalls';
 
 const QUERIES = [
@@ -24,6 +25,16 @@ const json = (data, status = 200) =>
   });
 
 const clean = value => String(value ?? '').trim();
+
+const cleanDisplay = value => clean(value)
+  .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+  .replace(/<[^>]*>/g, ' ')
+  .replace(/&amp;/g, '&')
+  .replace(/&quot;/g, '"')
+  .replace(/&#39;/g, "'")
+  .replace(/^\[+|\]+$/g, '')
+  .replace(/\s+/g, ' ')
+  .trim();
 
 const cleanDate = value => {
   const text = clean(value);
@@ -170,21 +181,181 @@ function extractUSDATitle(text = '') {
   });
 
   if (line) {
-    return line.replace(/^\[[^\]]+\]\([^)]+\)\s*/, '').replace(/^#+\s*/, '').trim();
+    return cleanDisplay(line.replace(/^#+\s*/, ''));
   }
 
   return 'USDA FSIS Recall or Public Health Alert';
 }
 
 function extractUSDAFirm(title = '', text = '') {
-  const recallMatch = title.match(/^(.+?)\s+Recalls\b/i);
-  if (recallMatch) return clean(recallMatch[1]);
+  const normalizedTitle = cleanDisplay(title);
+  const recallMatch = normalizedTitle.match(/^(.+?)\s+Recalls\b/i);
+  if (recallMatch) return cleanDisplay(recallMatch[1]);
 
-  const alertMatch = title.match(/^FSIS Issues Public Health Alert for (.+?) Product/i);
-  if (alertMatch) return clean(alertMatch[1]);
+  const alertMatch = normalizedTitle.match(/^FSIS Issues Public Health Alert for (.+?) Product/i);
+  if (alertMatch) return cleanDisplay(alertMatch[1]);
 
   const establishmentMatch = text.match(/(?:company|establishment|firm)\s+([A-Z][^,\n.]{2,100})/i);
-  return establishmentMatch ? clean(establishmentMatch[1]) : 'USDA FSIS Alert';
+  return establishmentMatch ? cleanDisplay(establishmentMatch[1]) : 'USDA FSIS Alert';
+}
+
+function flattenSourceValue(value) {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string' || typeof value === 'number') return clean(value);
+  if (Array.isArray(value)) return clean(value.map(flattenSourceValue).filter(Boolean).join(', '));
+
+  if (typeof value === 'object') {
+    for (const key of ['value', 'title', 'name', 'url', 'uri', 'href', 'rendered']) {
+      if (value[key]) return flattenSourceValue(value[key]);
+    }
+
+    return clean(Object.values(value).map(flattenSourceValue).filter(Boolean).join(' '));
+  }
+
+  return clean(value);
+}
+
+function readSourceField(record, candidates) {
+  for (const key of candidates) {
+    if (record?.[key] === undefined || record?.[key] === null) continue;
+    const value = flattenSourceValue(record[key]);
+    if (value) return value;
+  }
+
+  const normalizedCandidates = candidates.map(key =>
+    key.toLowerCase().replace(/[^a-z0-9]+/g, '')
+  );
+
+  for (const [key, value] of Object.entries(record || {})) {
+    const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    if (!normalizedCandidates.includes(normalizedKey)) continue;
+
+    const flattened = flattenSourceValue(value);
+    if (flattened) return flattened;
+  }
+
+  return '';
+}
+
+function findSourceField(record, includes, excludes = []) {
+  for (const [key, value] of Object.entries(record || {})) {
+    const normalizedKey = key.toLowerCase();
+    if (!includes.every(token => normalizedKey.includes(token))) continue;
+    if (excludes.some(token => normalizedKey.includes(token))) continue;
+
+    const flattened = flattenSourceValue(value);
+    if (flattened) return flattened;
+  }
+
+  return '';
+}
+
+function findUSDAUrl(record) {
+  const exact = readSourceField(record, [
+    'source_url',
+    'url',
+    'link',
+    'field_recall_url',
+    'field_url',
+    'path',
+  ]);
+
+  const haystack = `${exact} ${flattenSourceValue(record)}`;
+  const match = haystack.match(/https:\/\/(?:www\.)?fsis\.usda\.gov\/[^\s"'<>)]*/i);
+
+  return match?.[0] || exact || 'https://www.fsis.usda.gov/recalls';
+}
+
+function normalizeUSDAApiRecord(record) {
+  const recallNumber = readSourceField(record, [
+    'recall_number',
+    'field_recall_number',
+    'field_recall_no',
+    'field_recall_id',
+    'field_recall_code',
+  ]) || findSourceField(record, ['recall', 'number']);
+
+  const title = readSourceField(record, [
+    'title',
+    'field_title',
+    'recall_title',
+    'field_recall_title',
+    'name',
+  ]) || findSourceField(record, ['title']);
+
+  const firm = readSourceField(record, [
+    'company',
+    'firm',
+    'establishment',
+    'field_company',
+    'field_establishment',
+    'field_firm',
+    'field_organization_name',
+  ]) || findSourceField(record, ['company']) || findSourceField(record, ['establishment']) || extractUSDAFirm(title, flattenSourceValue(record));
+
+  const date = cleanDate(readSourceField(record, [
+    'date',
+    'published_date',
+    'field_recall_date',
+    'field_date',
+    'field_release_date',
+    'created',
+  ]) || findSourceField(record, ['date']));
+
+  const classification = readSourceField(record, [
+    'classification',
+    'field_recall_classification',
+    'field_risk_level',
+    'field_health_risk',
+  ]) || findSourceField(record, ['class']);
+
+  const reason = readSourceField(record, [
+    'reason',
+    'description',
+    'field_recall_reason',
+    'field_summary',
+    'field_hazard',
+    'field_problem',
+  ]) || findSourceField(record, ['reason']) || findSourceField(record, ['hazard']);
+
+  const product = readSourceField(record, [
+    'product',
+    'products',
+    'field_product',
+    'field_product_items',
+    'field_products',
+    'impacted_products',
+  ]) || title || 'Meat, poultry, or egg product';
+
+  const state = readSourceField(record, [
+    'state',
+    'states',
+    'field_states',
+    'field_state',
+    'distribution',
+    'field_distribution',
+  ]);
+
+  const item = {
+    id: stableId('USDA', recallNumber, title, date),
+    source: 'USDA',
+    recall_number: recallNumber,
+    event_id: recallNumber,
+    firm: cleanDisplay(firm || title || 'USDA FSIS recall'),
+    address: 'Address not published',
+    city: 'Unknown city',
+    state: cleanDisplay(state),
+    date,
+    classification: cleanDisplay(classification || 'FSIS Recall or Public Health Alert'),
+    product: cleanDisplay(product),
+    reason: cleanDisplay(reason),
+    url: findUSDAUrl(record),
+    raw: record
+  };
+
+  item.score = scoreRecall(item);
+  item.priority = priority(item.score);
+  return item;
 }
 
 function parseUSDAPage(text = '') {
@@ -220,8 +391,8 @@ function parseUSDAPage(text = '') {
       state: '',
       date,
       classification,
-      product: title || 'Meat, poultry, or egg product',
-      reason: hazard || clean(block.slice(0, 2500)),
+      product: cleanDisplay(title || 'Meat, poultry, or egg product'),
+      reason: hazard || cleanDisplay(block.slice(0, 2500)),
       url,
       raw: {
         recall_number: recallNumber,
@@ -322,7 +493,38 @@ async function fetchFDA() {
   return (await response.json()).results?.map(normalizeFDA) || [];
 }
 
+async function fetchUSDAApi() {
+  const response = await fetch(USDA_API_ENDPOINT, {
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': 'Santera-Food-Facility-Intelligence/3.0'
+    }
+  });
+
+  if (!response.ok) throw new Error(`USDA FSIS API ${response.status}`);
+
+  const data = await response.json();
+  const rows = Array.isArray(data)
+    ? data
+    : data.results || data.data || data.items || data.recalls || [];
+
+  return rows
+    .map(normalizeUSDAApiRecord)
+    .filter(item => !item.date || item.date >= START_DATE)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+    .slice(0, 250);
+}
+
 async function fetchUSDA() {
+  let apiError = null;
+
+  try {
+    const apiResults = await fetchUSDAApi();
+    if (apiResults.length) return apiResults;
+  } catch (error) {
+    apiError = error;
+  }
+
   const response = await fetch(USDA_PAGE_ENDPOINT, {
     headers: {
       Accept: 'text/plain',
@@ -330,8 +532,14 @@ async function fetchUSDA() {
     }
   });
 
-  if (!response.ok) throw new Error(`USDA reader ${response.status}`);
-  return parseUSDAPage(await response.text());
+  if (!response.ok) {
+    throw new Error(`USDA FSIS API failed (${apiError || 'no records'}); USDA reader ${response.status}`);
+  }
+
+  const pageResults = parseUSDAPage(await response.text());
+  if (pageResults.length || !apiError) return pageResults;
+
+  throw new Error(`USDA FSIS API failed (${apiError}); reader returned no usable records`);
 }
 
 async function fetchConstruction() {
@@ -359,7 +567,7 @@ async function fetchConstruction() {
   }
 
   return [...dedupe.values()]
-    .sort((a, b) => (b.score - a.score) || String(b.date).localeCompare(String(a.date)))
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.score - a.score))
     .slice(0, 250);
 }
 

@@ -1,0 +1,154 @@
+.data-governance {
+  display: grid;
+  gap: 20px;
+}
+
+.dg-hero,
+.dg-section,
+.dg-panel {
+  border: 1px solid rgba(165, 180, 199, .16);
+  background: linear-gradient(145deg, rgba(8, 13, 22, .98), rgba(16, 25, 38, .98));
+  box-shadow: 0 22px 55px rgba(0, 0, 0, .24);
+}
+
+.dg-hero {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 30px;
+}
+
+.dg-hero h2,
+.dg-panel h3 {
+  margin: 4px 0 10px;
+}
+
+.dg-hero span,
+.dg-license small,
+.dg-section p,
+.dg-section__top span,
+.dg-phases span {
+  color: #9aaabc;
+}
+
+.dg-eyebrow {
+  margin: 0;
+  color: #d8b76a;
+  font-size: .7rem;
+  font-weight: 900;
+  letter-spacing: .14em;
+}
+
+.dg-license {
+  min-width: 260px;
+  align-self: stretch;
+  display: grid;
+  align-content: center;
+  padding: 20px;
+  background: #080d15;
+  border: 1px solid rgba(216, 183, 106, .24);
+}
+
+.dg-license span,
+.dg-section__top span {
+  font-size: .72rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+
+.dg-license strong {
+  display: block;
+  margin: 5px 0;
+  font-size: 2rem;
+}
+
+.dg-section-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.dg-section {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+}
+
+.dg-section__top {
+  display: grid;
+  gap: 5px;
+}
+
+.dg-section__top strong {
+  font-size: 1.08rem;
+}
+
+.dg-restriction {
+  padding: 12px;
+  color: #fde68a;
+  background: rgba(146, 64, 14, .2);
+  border: 1px solid rgba(245, 158, 11, .2);
+  font-size: .86rem;
+}
+
+.dg-records {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.dg-records code {
+  padding: 6px 8px;
+  color: #bbf7d0;
+  background: rgba(22, 101, 52, .2);
+  border: 1px solid rgba(74, 222, 128, .16);
+}
+
+.dg-layout {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  gap: 14px;
+}
+
+.dg-panel {
+  padding: 20px;
+}
+
+.dg-check {
+  padding: 13px 0;
+  border-bottom: 1px solid rgba(148, 163, 184, .12);
+  color: #dbe7f2;
+}
+
+.dg-check:last-child {
+  border-bottom: 0;
+}
+
+.dg-phases {
+  display: grid;
+  gap: 10px;
+}
+
+.dg-phases article {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px;
+  background: rgba(148, 163, 184, .055);
+  border: 1px solid rgba(148, 163, 184, .11);
+}
+
+.dg-phases b {
+  color: #d8b76a;
+}
+
+@media (max-width: 880px) {
+  .dg-hero {
+    flex-direction: column;
+  }
+
+  .dg-section-grid,
+  .dg-layout {
+    grid-template-columns: 1fr;
+  }
+}

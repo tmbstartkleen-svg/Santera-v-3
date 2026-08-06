@@ -21,13 +21,119 @@ const FAVORITES_STORAGE_KEY = 'santera-favorite-facilities'
 const TERRITORY_STORAGE_KEY = 'santera-territory-states'
 
 const LAYER_CONFIG = {
-  facilities: { label: 'Facilities', color: '#39d98a' },
-  territory: { label: 'My Territory', color: '#9b87f5' },
+  facilities: { label: 'Facilities', color: '#aeb7c3' },
+  territory: { label: 'My Territory', color: '#d8b76a' },
   favorites: { label: 'Favorites', color: '#d6b35a' },
   fda: { label: 'FDA recalls', color: '#ff5d73' },
   usda: { label: 'USDA recalls', color: '#ff9f43' },
   construction: { label: 'Construction', color: '#5aa9ff' },
   route: { label: 'Current route', color: '#d6b35a' },
+}
+const STATE_CENTERS = {
+  AL: [32.8067, -86.7911],
+  AK: [61.3707, -152.4044],
+  AZ: [33.7298, -111.4312],
+  AR: [34.9697, -92.3731],
+  CA: [36.1162, -119.6816],
+  CO: [39.0598, -105.3111],
+  CT: [41.5978, -72.7554],
+  DE: [39.3185, -75.5071],
+  DC: [38.9072, -77.0369],
+  FL: [27.7663, -81.6868],
+  GA: [33.0406, -83.6431],
+  HI: [21.0943, -157.4983],
+  ID: [44.2405, -114.4788],
+  IL: [40.3495, -88.9861],
+  IN: [39.8494, -86.2583],
+  IA: [42.0115, -93.2105],
+  KS: [38.5266, -96.7265],
+  KY: [37.6681, -84.6701],
+  LA: [31.1695, -91.8678],
+  ME: [44.6939, -69.3819],
+  MD: [39.0639, -76.8021],
+  MA: [42.2302, -71.5301],
+  MI: [43.3266, -84.5361],
+  MN: [45.6945, -93.9002],
+  MS: [32.7416, -89.6787],
+  MO: [38.4561, -92.2884],
+  MT: [46.9219, -110.4544],
+  NE: [41.1254, -98.2681],
+  NV: [38.3135, -117.0554],
+  NH: [43.4525, -71.5639],
+  NJ: [40.2989, -74.521],
+  NM: [34.8405, -106.2485],
+  NY: [42.1657, -74.9481],
+  NC: [35.6301, -79.8064],
+  ND: [47.5289, -99.784],
+  OH: [40.3888, -82.7649],
+  OK: [35.5653, -96.9289],
+  OR: [44.572, -122.0709],
+  PA: [40.5908, -77.2098],
+  RI: [41.6809, -71.5118],
+  SC: [33.8569, -80.945],
+  SD: [44.2998, -99.4388],
+  TN: [35.7478, -86.6923],
+  TX: [31.0545, -97.5635],
+  UT: [40.15, -111.8624],
+  VT: [44.0459, -72.7107],
+  VA: [37.7693, -78.17],
+  WA: [47.4009, -121.4905],
+  WV: [38.4912, -80.9545],
+  WI: [44.2685, -89.6165],
+  WY: [42.756, -107.3025],
+}
+const STATE_NAME_TO_CODE = {
+  alabama: 'AL',
+  alaska: 'AK',
+  arizona: 'AZ',
+  arkansas: 'AR',
+  california: 'CA',
+  colorado: 'CO',
+  connecticut: 'CT',
+  delaware: 'DE',
+  'district of columbia': 'DC',
+  florida: 'FL',
+  georgia: 'GA',
+  hawaii: 'HI',
+  idaho: 'ID',
+  illinois: 'IL',
+  indiana: 'IN',
+  iowa: 'IA',
+  kansas: 'KS',
+  kentucky: 'KY',
+  louisiana: 'LA',
+  maine: 'ME',
+  maryland: 'MD',
+  massachusetts: 'MA',
+  michigan: 'MI',
+  minnesota: 'MN',
+  mississippi: 'MS',
+  missouri: 'MO',
+  montana: 'MT',
+  nebraska: 'NE',
+  nevada: 'NV',
+  'new hampshire': 'NH',
+  'new jersey': 'NJ',
+  'new mexico': 'NM',
+  'new york': 'NY',
+  'north carolina': 'NC',
+  'north dakota': 'ND',
+  ohio: 'OH',
+  oklahoma: 'OK',
+  oregon: 'OR',
+  pennsylvania: 'PA',
+  'rhode island': 'RI',
+  'south carolina': 'SC',
+  'south dakota': 'SD',
+  tennessee: 'TN',
+  texas: 'TX',
+  utah: 'UT',
+  vermont: 'VT',
+  virginia: 'VA',
+  washington: 'WA',
+  'west virginia': 'WV',
+  wisconsin: 'WI',
+  wyoming: 'WY',
 }
 
 function numberOrNull(value) {
@@ -46,6 +152,58 @@ function coordinatesFor(item) {
   if (lat === null || lng === null) return null
   if (lat < 18 || lat > 72 || lng < -180 || lng > -60) return null
   return [lat, lng]
+}
+
+function inferStateFromText(value) {
+  const normalized = ` ${String(value || '').toLowerCase().replace(/[^a-z]+/g, ' ')} `
+  const match = Object.entries(STATE_NAME_TO_CODE)
+    .find(([name]) => normalized.includes(` ${name} `))
+
+  return match?.[1] || ''
+}
+
+function stateFor(item) {
+  const direct = String(item?.state || item?.state_code || item?.stateCode || '').trim().toUpperCase()
+
+  if (direct) return direct
+
+  return inferStateFromText([
+    item?.title,
+    item?.headline,
+    item?.summary,
+    item?.description,
+    item?.address,
+    item?.location,
+  ].filter(Boolean).join(' '))
+}
+
+function coordinateOffset(item, type, index) {
+  const seed = `${type}-${item?.id || item?.title || item?.name || ''}-${index}`
+  let hash = 0
+
+  for (let position = 0; position < seed.length; position += 1) {
+    hash = (hash * 31 + seed.charCodeAt(position)) % 9973
+  }
+
+  return [
+    ((hash % 23) - 11) * 0.045,
+    (((Math.floor(hash / 23)) % 23) - 11) * 0.055,
+  ]
+}
+
+function coordinatesForMap(item, type, index) {
+  const direct = coordinatesFor(item)
+  if (direct) return { coordinates: direct, approximate: false }
+
+  const state = stateFor(item)
+  const center = STATE_CENTERS[state]
+  if (!center) return { coordinates: null, approximate: false }
+
+  const [latOffset, lngOffset] = coordinateOffset(item, type, index)
+  return {
+    coordinates: [center[0] + latOffset, center[1] + lngOffset],
+    approximate: true,
+  }
 }
 
 function normalizeText(value) {
@@ -229,13 +387,13 @@ function facilityIcon(priority, inRoute, favorite, inTerritory, opportunityScore
       ? '#ff9f43'
       : favorite
         ? '#d6b35a'
-        : inTerritory
-          ? '#9b87f5'
+      : inTerritory
+          ? '#d8b76a'
           : normalized === 'critical'
             ? '#ff5d73'
             : normalized === 'high'
               ? '#ff9f43'
-              : '#39d98a'
+              : '#aeb7c3'
 
   return L.divIcon({
     className: 'intel-marker-shell',
@@ -265,7 +423,7 @@ export default function FacilityMap({
   const [stateFilter, setStateFilter] = useState('')
   const [userLocation, setUserLocation] = useState(null)
   const [nearbyOnly, setNearbyOnly] = useState(false)
-  const [nearbyRadius, setNearbyRadius] = useState(DEFAULT_NEARBY_RADIUS_MILES)
+  const [nearbyRadius] = useState(DEFAULT_NEARBY_RADIUS_MILES)
   const [locating, setLocating] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -332,7 +490,7 @@ export default function FacilityMap({
   const projects = Array.isArray(suppliedProjects) ? suppliedProjects : liveProjects
 
   const states = useMemo(
-    () => [...new Set(facilities.map(item => item.state).filter(Boolean))].sort(),
+    () => [...new Set(facilities.map(item => stateFor(item)).filter(Boolean))].sort(),
     [facilities]
   )
 
@@ -342,18 +500,25 @@ export default function FacilityMap({
   )
 
   const mappedFacilities = useMemo(() => facilities
-    .map(facility => {
-      const coordinates = coordinatesFor(facility)
+    .map((facility, index) => {
+      const directCoordinates = coordinatesFor(facility)
+      const mapLocation = directCoordinates
+        ? { coordinates: directCoordinates, approximate: false }
+        : coordinatesForMap(facility, 'facility', index)
+      const { coordinates, approximate } = mapLocation
       if (!coordinates) return null
-      const distance = userLocation
+      const state = stateFor(facility)
+      const distance = userLocation && !approximate
         ? distanceInMiles(userLocation.lat, userLocation.lng, coordinates[0], coordinates[1])
         : null
       const enriched = {
         ...facility,
+        state,
         coordinates,
+        approximateCoordinates: approximate,
         distance,
         favorite: favoriteIds.has(String(facility.id)),
-        inTerritory: territoryStates.has(String(facility.state || '')),
+        inTerritory: territoryStates.has(String(state || '')),
       }
       return { ...enriched, opportunity: scoreFacility(enriched, recalls, projects) }
     })
@@ -392,14 +557,38 @@ export default function FacilityMap({
 
   const mappedRecalls = useMemo(
     () => recalls
-      .map(recall => ({ ...recall, coordinates: facilityMatch(recall, facilities) }))
+      .map((recall, index) => {
+        const matchedCoordinates = facilityMatch(recall, facilities)
+        const fallbackLocation = matchedCoordinates
+          ? { coordinates: matchedCoordinates, approximate: false }
+          : coordinatesForMap(recall, 'recall', index)
+
+        return {
+          ...recall,
+          state: recall.state || stateFor(recall),
+          coordinates: fallbackLocation.coordinates,
+          approximateCoordinates: fallbackLocation.approximate,
+        }
+      })
       .filter(recall => recall.coordinates),
     [facilities, recalls]
   )
 
   const mappedProjects = useMemo(
     () => projects
-      .map(project => ({ ...project, coordinates: facilityMatch(project, facilities) }))
+      .map((project, index) => {
+        const matchedCoordinates = facilityMatch(project, facilities)
+        const fallbackLocation = matchedCoordinates
+          ? { coordinates: matchedCoordinates, approximate: false }
+          : coordinatesForMap(project, 'project', index)
+
+        return {
+          ...project,
+          state: project.state || stateFor(project),
+          coordinates: fallbackLocation.coordinates,
+          approximateCoordinates: fallbackLocation.approximate,
+        }
+      })
       .filter(project => project.coordinates),
     [facilities, projects]
   )
@@ -432,7 +621,8 @@ export default function FacilityMap({
     const id = String(facilityId)
     setFavoriteIds(current => {
       const next = new Set(current)
-      next.has(id) ? next.delete(id) : next.add(id)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
       return next
     })
   }
@@ -441,7 +631,8 @@ export default function FacilityMap({
     if (!state) return
     setTerritoryStates(current => {
       const next = new Set(current)
-      next.has(state) ? next.delete(state) : next.add(state)
+      if (next.has(state)) next.delete(state)
+      else next.add(state)
       return next
     })
   }
@@ -614,6 +805,9 @@ export default function FacilityMap({
                           </span>
                           <h3>{facility.name}</h3>
                           <p>{[facility.address, facility.city, facility.state].filter(Boolean).join(', ')}</p>
+                          {facility.approximateCoordinates && (
+                            <p><strong>Location:</strong> Approximate state-level marker pending geocode.</p>
+                          )}
                           <p><strong>Opportunity score:</strong> {facility.opportunity.score}/100</p>
                           {facility.opportunity.reasons.length > 0 && (
                             <ul>{facility.opportunity.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
@@ -628,11 +822,13 @@ export default function FacilityMap({
                             </button>
                             {onOpenFacility && <button type="button" onClick={() => onOpenFacility(facility)}>Open facility</button>}
                             {onAddToRoute && (
-                              <button type="button" disabled={routeIds.has(String(facility.id))} onClick={() => onAddToRoute(facility)}>
-                                {routeIds.has(String(facility.id)) ? 'In route' : 'Add to route'}
+                              <button type="button" disabled={routeIds.has(String(facility.id)) || facility.approximateCoordinates} onClick={() => onAddToRoute(facility)}>
+                                {facility.approximateCoordinates ? 'Geocode for route' : routeIds.has(String(facility.id)) ? 'In route' : 'Add to route'}
                               </button>
                             )}
-                            <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(facility.coordinates.join(','))}`} target="_blank" rel="noreferrer">Directions</a>
+                            {!facility.approximateCoordinates && (
+                              <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(facility.coordinates.join(','))}`} target="_blank" rel="noreferrer">Directions</a>
+                            )}
                           </div>
                         </article>
                       </Popup>
@@ -653,6 +849,7 @@ export default function FacilityMap({
                       <span className={`facility-map-popup__type is-${source}`}>{recall.source} recall</span>
                       <h3>{recall.firm || recall.firm_name || 'Recall facility'}</h3>
                       <p><strong>{recall.classification || recall.priority}</strong> · {formatDate(recall.date || recall.report_date)}</p>
+                      {recall.approximateCoordinates && <p><strong>Location:</strong> Approximate state-level marker pending geocode.</p>}
                       <p>{recall.product || recall.title}</p>
                       <p>{recall.reason || recall.description}</p>
                       {sourceUrl(recall) && <a className="facility-map-source" href={sourceUrl(recall)} target="_blank" rel="noreferrer">Open official source</a>}
@@ -669,6 +866,7 @@ export default function FacilityMap({
                     <span className="facility-map-popup__type is-construction">Construction</span>
                     <h3>{project.title}</h3>
                     <p><strong>{project.stage}</strong> · {formatDate(project.date || project.project_date)}</p>
+                    {project.approximateCoordinates && <p><strong>Location:</strong> Approximate state-level marker pending geocode.</p>}
                     <p>{project.description}</p>
                     {sourceUrl(project) && <a className="facility-map-source" href={sourceUrl(project)} target="_blank" rel="noreferrer">Open source article</a>}
                   </article>

@@ -2,18 +2,20 @@
    Keeps the full desktop sidebar visible and removes isolated white panels. */
 
 :root {
-  --sk-canvas: #06110d;
-  --sk-sidebar: #06140f;
-  --sk-surface: #0b2119;
-  --sk-surface-2: #0f2a20;
-  --sk-surface-3: #123329;
-  --sk-border: rgba(148, 210, 184, 0.14);
-  --sk-border-strong: rgba(94, 227, 173, 0.28);
-  --sk-text: #eef8f4;
-  --sk-text-soft: #b4c9c0;
-  --sk-muted: #819b90;
-  --sk-accent: #5ee3ad;
-  --sk-accent-strong: #20b98d;
+  --sk-canvas: #050608;
+  --sk-sidebar: #090b0f;
+  --sk-surface: #101419;
+  --sk-surface-2: #171c22;
+  --sk-surface-3: #20262e;
+  --sk-border: rgba(169, 178, 191, 0.17);
+  --sk-border-strong: rgba(216, 183, 106, 0.32);
+  --sk-text: #f4f6f8;
+  --sk-text-soft: #bcc4ce;
+  --sk-muted: #7f8996;
+  --sk-accent: #d8b76a;
+  --sk-accent-strong: #f2a900;
+  --sk-blue: #76a9ff;
+  --sk-danger: #f87171;
 }
 
 /* Desktop navigation must remain visible on every workspace. */
@@ -195,7 +197,7 @@
 .facility-map-page .primary,
 .facility-map-page .find-nearby-button {
   color: #042016 !important;
-  background: linear-gradient(135deg, #86efac, #2dd4bf) !important;
+  background: linear-gradient(135deg, #aeb7c3, #b9943d) !important;
   border-color: transparent !important;
 }
 
@@ -273,7 +275,7 @@
 }
 
 .workspace-content {
-  background: radial-gradient(circle at 100% 0, rgba(45, 212, 191, .06), transparent 28%), #07150f !important;
+  background: radial-gradient(circle at 100% 0, rgba(216, 183, 106, .06), transparent 28%), #07150f !important;
 }
 
 .recommendation-panel {
@@ -309,5 +311,568 @@
   .app-shell > main,
   .app-shell main {
     margin-left: 0 !important;
+  }
+}
+
+/* Build 17 executive graphite application layer */
+html,
+body,
+#root {
+  background: #050608 !important;
+}
+
+body {
+  color: var(--sk-text) !important;
+  background:
+    linear-gradient(180deg, #050608 0%, #0a0d11 46%, #07090c 100%) !important;
+}
+
+.sync-banner,
+.empty-panel,
+.loading-panel,
+.error-banner,
+.hero,
+.panel,
+.metrics article,
+.intelligence-card,
+.crm-hero,
+.crm-panel,
+.crm-connections article,
+.crm-connection-note,
+.crm-territory-card,
+.cal-hero,
+.cal-panel,
+.gov-hero,
+.gov-panel,
+.exec-hero,
+.exec-panel,
+.expansion-hero,
+.expansion-panel,
+.integration-hero,
+.integration-panel,
+.mission-hero,
+.mission-panel,
+.tm-metric,
+.tm-header__status,
+.tm-panel,
+.tm-state-menu,
+.facility-map-page .facility-map-hero,
+.facility-map-page .facility-map-stat,
+.facility-map-page .facility-map-controls,
+.facility-map-page .facility-map-legend,
+.facility-map-page .facility-map-shell,
+.facility-map-page .facility-map-list,
+.facility-map-page .facility-map-empty,
+.facility-map-page .facility-map-layers,
+.facility-map-page .facility-map-opportunities,
+.facility-map-page .facility-map-stats div,
+.facility-map-page .facility-map-coverage {
+  color: var(--sk-text) !important;
+  background:
+    linear-gradient(145deg, rgba(24, 29, 36, 0.94), rgba(10, 13, 17, 0.96)) !important;
+  border-color: var(--sk-border) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.035),
+    0 18px 52px rgba(0, 0, 0, 0.28) !important;
+}
+
+.sync-banner,
+.empty-panel {
+  margin-bottom: 18px;
+  padding: 15px 17px;
+  border: 1px solid var(--sk-border-strong);
+  border-radius: 12px;
+  color: #f2dfac !important;
+  background:
+    linear-gradient(145deg, rgba(82, 66, 30, 0.32), rgba(18, 20, 22, 0.94)) !important;
+}
+
+.empty-panel {
+  margin-bottom: 0;
+  color: var(--sk-text-soft) !important;
+  border-style: dashed;
+  text-align: center;
+}
+
+.error-banner {
+  color: #fecaca !important;
+  border-color: rgba(248, 113, 113, 0.3) !important;
+  background:
+    linear-gradient(145deg, rgba(86, 24, 31, 0.42), rgba(17, 13, 15, 0.94)) !important;
+}
+
+.eyebrow,
+.source-chip,
+.grouped-label,
+.crm-eyebrow,
+.crm-pipeline article span,
+.facility-map-page__eyebrow,
+.facility-map-kicker,
+.tm-kicker,
+.tm-header__status strong,
+.tm-panel__header span,
+.tm-panel__footer span {
+  color: var(--sk-accent) !important;
+}
+
+.hero-copy,
+.metrics span,
+.metrics small,
+.intelligence-card p,
+.card-footer,
+.panel p,
+.crm-hero p,
+.crm-table td small,
+.crm-territory-leader span,
+.crm-territory-card p,
+.cal-panel p,
+.gov-panel p,
+.integration-panel p,
+.expansion-panel p,
+.tm-header p,
+.tm-metric span,
+.tm-metric small,
+.facility-map-page p,
+.facility-map-page span,
+.facility-map-page small {
+  color: var(--sk-text-soft) !important;
+}
+
+.primary-button,
+.secondary-button:hover,
+.crm-primary,
+.crm-tabs button.is-active,
+.crm-template-list button.is-active,
+.cal-actions button,
+.facility-map-page button.primary,
+.facility-map-page .primary,
+.facility-map-page .find-nearby-button,
+.tm-state-filter > button.is-active,
+.tm-signal-filters button.is-active,
+.tm-selected-states button {
+  color: #090a0c !important;
+  background: linear-gradient(135deg, #f4d98d, #b9943d) !important;
+  border-color: rgba(216, 183, 106, 0.42) !important;
+  box-shadow: 0 12px 28px rgba(216, 183, 106, 0.12) !important;
+}
+
+.secondary-button,
+.toolbar select,
+.top-actions input,
+.crm-tabs button,
+.crm-actions button,
+.crm-template-list button,
+.crm-connections button,
+.crm-territory-actions button,
+.crm-panel__heading input,
+.crm-template-form input,
+.crm-template-form textarea,
+.cal-panel input,
+.cal-panel select,
+.facility-map-page input,
+.facility-map-page select,
+.facility-map-page button:not(.leaflet-control-zoom-in):not(.leaflet-control-zoom-out),
+.tm-search,
+.tm-search input,
+.tm-state-filter > button,
+.tm-signal-filters button,
+.tm-filters button {
+  color: var(--sk-text) !important;
+  background: rgba(16, 20, 25, 0.92) !important;
+  border-color: var(--sk-border) !important;
+}
+
+.secondary-button:hover,
+.crm-tabs button:hover,
+.crm-actions button:hover,
+.crm-connections button:not(:disabled):hover,
+.crm-territory-actions button:hover,
+.facility-map-page button:not(.leaflet-control-zoom-in):not(.leaflet-control-zoom-out):hover,
+.tm-signal-filters button:hover,
+.tm-filters button:hover {
+  color: #ffffff !important;
+  border-color: var(--sk-border-strong) !important;
+}
+
+.priority-badge {
+  color: #07080a !important;
+}
+
+.priority-badge.Critical,
+.tm-metric--danger .tm-metric__icon {
+  color: #ffe4e6 !important;
+  background: rgba(248, 113, 113, 0.16) !important;
+  border-color: rgba(248, 113, 113, 0.28) !important;
+}
+
+.priority-badge.High {
+  background: #f59e0b !important;
+}
+
+.priority-badge.Medium {
+  background: var(--sk-accent) !important;
+}
+
+.priority-badge.Low {
+  background: #aeb7c3 !important;
+}
+
+.score-ring,
+.workspace-score-ring {
+  border-color: var(--sk-border-strong) !important;
+  background:
+    radial-gradient(circle, rgba(216, 183, 106, 0.13), transparent 64%) !important;
+}
+
+.workspace-score-ring {
+  background:
+    conic-gradient(var(--sk-accent-strong) var(--score), rgba(255, 255, 255, 0.09) 0) !important;
+}
+
+.recommendation-panel {
+  color: #090a0c !important;
+  background: linear-gradient(135deg, #f4d98d, #b9943d) !important;
+}
+
+.recommendation-panel .workspace-button {
+  color: #f4f6f8 !important;
+  background: #11151b !important;
+}
+
+.tm-shell {
+  --tm-bg: #050608;
+  --tm-panel: rgba(16, 20, 25, 0.95);
+  --tm-panel-soft: rgba(24, 29, 36, 0.86);
+  --tm-line: rgba(169, 178, 191, 0.17);
+  --tm-text: #f4f6f8;
+  --tm-muted: #8e98a6;
+  --tm-accent: #d8b76a;
+}
+
+.tm-live-dot,
+.tm-progress span {
+  background: var(--sk-accent) !important;
+  box-shadow: 0 0 0 5px rgba(216, 183, 106, 0.11) !important;
+}
+
+.tm-metric__icon {
+  color: var(--sk-accent) !important;
+  background: rgba(216, 183, 106, 0.1) !important;
+  border-color: rgba(216, 183, 106, 0.18) !important;
+}
+
+.crm-avatar,
+.crm-connection-icon {
+  color: #090a0c !important;
+  background: linear-gradient(135deg, #f4d98d, #b9943d) !important;
+}
+
+.crm-status--positive {
+  color: #dbe4ee !important;
+  background: rgba(169, 178, 191, 0.14) !important;
+}
+
+.crm-status--warning {
+  color: #f2dfac !important;
+  background: rgba(216, 183, 106, 0.13) !important;
+}
+
+.facility-map-live span,
+.facility-map-layer-dot {
+  box-shadow: 0 0 0 4px rgba(216, 183, 106, 0.09) !important;
+}
+
+/* Build 18: premium, source-first executive experience */
+:root {
+  --sk-canvas: #07111f;
+  --sk-sidebar: #060a12;
+  --sk-surface: rgba(13, 23, 38, 0.86);
+  --sk-surface-2: rgba(20, 32, 50, 0.9);
+  --sk-surface-3: rgba(30, 45, 67, 0.94);
+  --sk-border: rgba(148, 163, 184, 0.2);
+  --sk-border-strong: rgba(125, 211, 252, 0.42);
+  --sk-text: #f8fafc;
+  --sk-text-soft: #b8c4d6;
+  --sk-muted: #8391a7;
+  --sk-accent: #7dd3fc;
+  --sk-accent-strong: #38bdf8;
+  --sk-gold: #f6c35f;
+  --sk-blue: #60a5fa;
+  --sk-danger: #fb7185;
+}
+
+body,
+#root {
+  background:
+    radial-gradient(circle at 16% 0%, rgba(56, 189, 248, 0.14), transparent 34%),
+    radial-gradient(circle at 84% 12%, rgba(246, 195, 95, 0.11), transparent 34%),
+    linear-gradient(180deg, #07111f 0%, #0a1020 45%, #070b13 100%) !important;
+}
+
+.cc-shell,
+.cc-main-column,
+.cc-workspace {
+  background: transparent !important;
+}
+
+.cc-workspace {
+  padding-bottom: 96px !important;
+}
+
+.cc-sidebar {
+  background:
+    linear-gradient(180deg, rgba(6, 10, 18, 0.98), rgba(8, 13, 24, 0.97)) !important;
+  border-right: 1px solid rgba(148, 163, 184, 0.18) !important;
+}
+
+.cc-topbar {
+  background: rgba(7, 13, 24, 0.8) !important;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18) !important;
+  backdrop-filter: blur(22px) saturate(1.25) !important;
+}
+
+.cc-brand__mark,
+.cc-footer-brand__icon,
+.cc-profile > span {
+  color: #06111f !important;
+  background: linear-gradient(135deg, #7dd3fc, #f6c35f) !important;
+  box-shadow: 0 16px 34px rgba(56, 189, 248, 0.16) !important;
+}
+
+.cc-topbar__heading p,
+.eyebrow,
+.source-chip,
+.grouped-label,
+.crm-eyebrow,
+.cal-eyebrow,
+.ic-eyebrow,
+.ecc-eyebrow,
+.industry-eyebrow,
+.facility-map-page__eyebrow,
+.facility-map-kicker,
+.tm-kicker {
+  color: var(--sk-accent) !important;
+}
+
+.cc-nav button,
+.cc-global-search,
+.cc-page-search,
+.cc-icon-button,
+.cc-profile,
+.cc-footer-brand,
+.toolbar select,
+.secondary-button,
+.crm-tabs button,
+.crm-actions button,
+.crm-connections button,
+.crm-territory-actions button,
+.industry-tabs button {
+  border-radius: 8px !important;
+}
+
+.cc-nav button:hover,
+.cc-global-search:hover,
+.cc-icon-button:hover,
+.cc-profile:hover,
+.toolbar select:hover,
+.secondary-button:hover,
+.crm-tabs button:hover,
+.crm-actions button:hover,
+.crm-connections button:not(:disabled):hover,
+.crm-territory-actions button:hover {
+  transform: translateY(-1px);
+  border-color: rgba(125, 211, 252, 0.44) !important;
+}
+
+.cc-nav button.is-active {
+  background:
+    linear-gradient(90deg, rgba(125, 211, 252, 0.18), rgba(246, 195, 95, 0.1)) !important;
+  border-color: rgba(125, 211, 252, 0.34) !important;
+  box-shadow:
+    inset 3px 0 0 #7dd3fc,
+    0 14px 30px rgba(2, 6, 23, 0.22) !important;
+}
+
+.cc-refresh,
+.primary-button,
+.crm-primary,
+.crm-tabs button.is-active,
+.cal-actions button,
+.industry-actions button:first-child,
+.industry-source-card__actions a:first-child {
+  color: #06111f !important;
+  background: linear-gradient(135deg, #7dd3fc, #f6c35f) !important;
+  border-color: rgba(125, 211, 252, 0.5) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 16px 34px rgba(56, 189, 248, 0.14) !important;
+}
+
+.hero,
+.panel,
+.metrics article,
+.intelligence-card,
+.loading-panel,
+.sync-banner,
+.empty-panel,
+.crm-hero,
+.crm-panel,
+.crm-connections article,
+.crm-connection-note,
+.crm-territory-card,
+.cal-hero,
+.cal-metrics article,
+.cal-agenda,
+.cal-side,
+.ic-hero,
+.ic-card,
+.ic-roadmap,
+.ic-guardrails article,
+.ecc-hero,
+.ecc-metrics article,
+.ecc-panel,
+.ecc-quick-actions button,
+.industry-hero,
+.industry-metrics button,
+.industry-source-card,
+.facility-map-hero,
+.facility-map-stats > div,
+.facility-map-toolbar,
+.facility-map-opportunities,
+.facility-map-layers,
+.facility-map-shell,
+.tm-header__status,
+.tm-metric,
+.tm-toolbar,
+.tm-panel {
+  border-radius: 8px !important;
+  border-color: rgba(148, 163, 184, 0.18) !important;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.032)),
+    rgba(9, 16, 29, 0.84) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 22px 60px rgba(0, 0, 0, 0.24) !important;
+}
+
+.intelligence-card,
+.ecc-recommendation,
+.ecc-ranking-list button,
+.ecc-quick-actions button,
+.industry-metrics button,
+.industry-source-card,
+.crm-table tbody tr,
+.facility-map-opportunity-list > button {
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background 160ms ease;
+}
+
+.intelligence-card:hover,
+.ecc-recommendation:hover,
+.ecc-ranking-list button:hover,
+.ecc-quick-actions button:hover,
+.industry-metrics button:hover,
+.industry-source-card:hover,
+.facility-map-opportunity-list > button:hover {
+  transform: translateY(-3px);
+  border-color: rgba(125, 211, 252, 0.44) !important;
+  background:
+    linear-gradient(145deg, rgba(125, 211, 252, 0.1), rgba(246, 195, 95, 0.045)),
+    rgba(12, 22, 38, 0.9) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 30px 80px rgba(0, 0, 0, 0.3) !important;
+}
+
+.floating-action-rail {
+  position: fixed;
+  right: 22px;
+  bottom: 28px;
+  z-index: 60;
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 12px;
+  background: rgba(7, 13, 24, 0.82);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(20px) saturate(1.25);
+}
+
+.floating-action-rail button {
+  position: relative;
+  min-width: 54px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 8px;
+  color: #e5edf7;
+  background: rgba(255, 255, 255, 0.065);
+  overflow: hidden;
+  transition:
+    min-width 160ms ease,
+    transform 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.floating-action-rail button:first-child {
+  color: #06111f;
+  background: linear-gradient(135deg, #7dd3fc, #f6c35f);
+}
+
+.floating-action-rail button span {
+  font-weight: 900;
+}
+
+.floating-action-rail button em {
+  position: absolute;
+  opacity: 0;
+  transform: translateY(8px);
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 900;
+  transition: 160ms ease;
+}
+
+.floating-action-rail button:hover {
+  min-width: 92px;
+  transform: translateY(-3px);
+  border-color: rgba(125, 211, 252, 0.44);
+  background: rgba(125, 211, 252, 0.12);
+}
+
+.floating-action-rail button:hover span {
+  opacity: 0;
+}
+
+.floating-action-rail button:hover em {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.floating-action-rail button:disabled {
+  opacity: 0.62;
+  cursor: wait;
+}
+
+@media (max-width: 760px) {
+  .floating-action-rail {
+    left: 76px;
+    right: 12px;
+    bottom: 12px;
+    justify-content: space-between;
+  }
+
+  .floating-action-rail button {
+    min-width: 44px;
+    width: 100%;
+  }
+
+  .floating-action-rail button:hover {
+    min-width: 44px;
   }
 }

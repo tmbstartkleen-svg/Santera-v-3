@@ -49,6 +49,11 @@ function getProjectModel(project) {
   }
 }
 
+function hasSourceUrl(project) {
+  const url = String(project?.url || '').trim()
+  return url && url !== '#'
+}
+
 export default function ExpansionIntelligencePage({ projects = [], search = '', onAddToRoute, onCreateOpportunity }) {
   const [stage, setStage] = useState('All')
   const [category, setCategory] = useState('All')
@@ -75,16 +80,20 @@ export default function ExpansionIntelligencePage({ projects = [], search = '', 
     total: modeled.length,
     investment: modeled.reduce((sum, item) => sum + item.investment, 0),
     highPriority: modeled.filter(item => item.score >= 75).length,
+    preOpening: modeled.filter(item => /planned|construction|opening|startup|groundbreaking/i.test(`${item.stage} ${item.title} ${item.description}`)).length,
     pipeline: modeled.reduce((sum, item) => sum + item.estimatedValue, 0),
   }), [modeled])
+  const stateCount = useMemo(() => (
+    new Set(modeled.map(item => item.state).filter(item => item && item !== 'Unknown')).size
+  ), [modeled])
 
   return (
     <section className="expansion-page">
       <div className="expansion-hero">
         <div>
-          <p>FOOD PROCESSING EXPANSION INTELLIGENCE</p>
-          <h2>Find new plants, expansions, and startup opportunities before competitors do.</h2>
-          <span>Nationwide public-source intelligence ranked for sanitation revenue potential, urgency, and territory fit.</span>
+          <p>NEW CONSTRUCTION + EXPANSION SALES INTELLIGENCE</p>
+          <h2>Find new plants, expansions, openings, and startup opportunities before competitors do.</h2>
+          <span>Nationwide public-source intelligence ranked for sanitation revenue potential, urgency, territory fit, and pre-opening outreach timing.</span>
         </div>
         <div className="expansion-hero__score"><strong>{filtered[0]?.score || '--'}</strong><span>Top opportunity</span></div>
       </div>
@@ -94,6 +103,24 @@ export default function ExpansionIntelligencePage({ projects = [], search = '', 
         <article><span>Disclosed investment</span><strong>{formatMoney(metrics.investment)}</strong><small>Capital represented in current records</small></article>
         <article><span>High-priority projects</span><strong>{metrics.highPriority}</strong><small>Score of 75 or higher</small></article>
         <article><span>Estimated sanitation pipeline</span><strong>{formatMoney(metrics.pipeline)}</strong><small>Directional annual contract potential</small></article>
+      </div>
+
+      <div className="expansion-sales-strip" aria-label="Construction sales priorities">
+        <button type="button" onClick={() => { setStage('All'); setCategory('All'); setSort('score') }}>
+          <span>Best sales targets</span>
+          <strong>{metrics.highPriority.toLocaleString()}</strong>
+          <small>High-score projects ranked by sanitation revenue potential.</small>
+        </button>
+        <button type="button" onClick={() => { setStage('All'); setCategory('All'); setSort('newest') }}>
+          <span>Pre-opening windows</span>
+          <strong>{metrics.preOpening.toLocaleString()}</strong>
+          <small>Signals that may need sanitation partner selection before launch.</small>
+        </button>
+        <button type="button" onClick={() => { setStage('All'); setCategory('All'); setSort('investment') }}>
+          <span>Territory coverage</span>
+          <strong>{stateCount.toLocaleString()}</strong>
+          <small>States represented by the currently loaded construction data.</small>
+        </button>
       </div>
 
       <div className="expansion-toolbar">
@@ -120,7 +147,11 @@ export default function ExpansionIntelligencePage({ projects = [], search = '', 
               </div>
               <div className="expansion-card__actions">
                 <button type="button" onClick={() => setSelected(project)}>Open intelligence</button>
-                <a href={project.url} target="_blank" rel="noreferrer">Public source</a>
+                {hasSourceUrl(project) ? (
+                  <a href={project.url} target="_blank" rel="noreferrer">Public source</a>
+                ) : (
+                  <button type="button" disabled>Source pending</button>
+                )}
               </div>
             </article>
           ))}
@@ -150,12 +181,16 @@ export default function ExpansionIntelligencePage({ projects = [], search = '', 
               <div><small>Estimated contract</small><strong>{formatMoney(selected.estimatedValue)}</strong></div>
               <div><small>Action window</small><strong>{selected.urgency}</strong></div>
             </div>
-            <section><h3>Executive briefing</h3><p>{selected.description || 'Public-source expansion signal identified. Complete company, contact, construction, and facility research before outreach.'}</p></section>
-            <section><h3>Recommended next actions</h3><ol><li>Validate project location, startup date, and processing scope.</li><li>Identify operations, FSQA, engineering, and procurement contacts.</li><li>Create the CRM opportunity and assign territory ownership.</li><li>Schedule an onsite discovery visit before commissioning.</li></ol></section>
+            <section><h3>Executive briefing</h3><p>{selected.description || 'Public-source construction or expansion signal identified. Complete company, contact, construction, and facility research before outreach.'}</p></section>
+            <section><h3>Recommended next sales actions</h3><ol><li>Validate project location, startup date, and processing scope.</li><li>Identify operations, FSQA, engineering, and procurement contacts.</li><li>Create the CRM opportunity and assign territory ownership.</li><li>Schedule an onsite discovery visit before commissioning or first production.</li></ol></section>
             <div className="expansion-drawer__actions">
               <button type="button" onClick={() => onCreateOpportunity?.(selected)}>Create CRM opportunity</button>
-              <button type="button" onClick={() => onAddToRoute?.(selected)}>Add to route</button>
-              <a href={selected.url} target="_blank" rel="noreferrer">Open public source</a>
+              {onAddToRoute && <button type="button" onClick={() => onAddToRoute(selected)}>Add to route</button>}
+              {hasSourceUrl(selected) ? (
+                <a href={selected.url} target="_blank" rel="noreferrer">Open public source</a>
+              ) : (
+                <button type="button" disabled>Source pending</button>
+              )}
             </div>
           </aside>
         </div>

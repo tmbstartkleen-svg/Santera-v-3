@@ -10,8 +10,8 @@ import L from 'leaflet'
 import MarkerClusterGroup from 'react-leaflet-cluster'
 
 import 'leaflet/dist/leaflet.css'
-import 'leaflet.markercluster/dist/MarkerCluster.css'
-import 'leaflet.markercluster/dist/MarkerCluster.Default.css'
+import 'react-leaflet-cluster/dist/assets/MarkerCluster.css'
+import 'react-leaflet-cluster/dist/assets/MarkerCluster.Default.css'
 import './TerritoryMap.css'
 import './TerritoryMapFilters.css'
 
@@ -19,6 +19,112 @@ const USA_CENTER = [39.5, -98.35]
 const USA_ZOOM = 4
 const PRIORITIES = ['Critical', 'High', 'Medium', 'Low']
 const RECORD_TYPES = ['Facility', 'Recall', 'New construction']
+const STATE_CENTERS = {
+  AL: [32.8067, -86.7911],
+  AK: [61.3707, -152.4044],
+  AZ: [33.7298, -111.4312],
+  AR: [34.9697, -92.3731],
+  CA: [36.1162, -119.6816],
+  CO: [39.0598, -105.3111],
+  CT: [41.5978, -72.7554],
+  DE: [39.3185, -75.5071],
+  DC: [38.9072, -77.0369],
+  FL: [27.7663, -81.6868],
+  GA: [33.0406, -83.6431],
+  HI: [21.0943, -157.4983],
+  ID: [44.2405, -114.4788],
+  IL: [40.3495, -88.9861],
+  IN: [39.8494, -86.2583],
+  IA: [42.0115, -93.2105],
+  KS: [38.5266, -96.7265],
+  KY: [37.6681, -84.6701],
+  LA: [31.1695, -91.8678],
+  ME: [44.6939, -69.3819],
+  MD: [39.0639, -76.8021],
+  MA: [42.2302, -71.5301],
+  MI: [43.3266, -84.5361],
+  MN: [45.6945, -93.9002],
+  MS: [32.7416, -89.6787],
+  MO: [38.4561, -92.2884],
+  MT: [46.9219, -110.4544],
+  NE: [41.1254, -98.2681],
+  NV: [38.3135, -117.0554],
+  NH: [43.4525, -71.5639],
+  NJ: [40.2989, -74.521],
+  NM: [34.8405, -106.2485],
+  NY: [42.1657, -74.9481],
+  NC: [35.6301, -79.8064],
+  ND: [47.5289, -99.784],
+  OH: [40.3888, -82.7649],
+  OK: [35.5653, -96.9289],
+  OR: [44.572, -122.0709],
+  PA: [40.5908, -77.2098],
+  RI: [41.6809, -71.5118],
+  SC: [33.8569, -80.945],
+  SD: [44.2998, -99.4388],
+  TN: [35.7478, -86.6923],
+  TX: [31.0545, -97.5635],
+  UT: [40.15, -111.8624],
+  VT: [44.0459, -72.7107],
+  VA: [37.7693, -78.17],
+  WA: [47.4009, -121.4905],
+  WV: [38.4912, -80.9545],
+  WI: [44.2685, -89.6165],
+  WY: [42.756, -107.3025],
+}
+const STATE_NAME_TO_CODE = {
+  alabama: 'AL',
+  alaska: 'AK',
+  arizona: 'AZ',
+  arkansas: 'AR',
+  california: 'CA',
+  colorado: 'CO',
+  connecticut: 'CT',
+  delaware: 'DE',
+  'district of columbia': 'DC',
+  florida: 'FL',
+  georgia: 'GA',
+  hawaii: 'HI',
+  idaho: 'ID',
+  illinois: 'IL',
+  indiana: 'IN',
+  iowa: 'IA',
+  kansas: 'KS',
+  kentucky: 'KY',
+  louisiana: 'LA',
+  maine: 'ME',
+  maryland: 'MD',
+  massachusetts: 'MA',
+  michigan: 'MI',
+  minnesota: 'MN',
+  mississippi: 'MS',
+  missouri: 'MO',
+  montana: 'MT',
+  nebraska: 'NE',
+  nevada: 'NV',
+  'new hampshire': 'NH',
+  'new jersey': 'NJ',
+  'new mexico': 'NM',
+  'new york': 'NY',
+  'north carolina': 'NC',
+  'north dakota': 'ND',
+  ohio: 'OH',
+  oklahoma: 'OK',
+  oregon: 'OR',
+  pennsylvania: 'PA',
+  'rhode island': 'RI',
+  'south carolina': 'SC',
+  'south dakota': 'SD',
+  tennessee: 'TN',
+  texas: 'TX',
+  utah: 'UT',
+  vermont: 'VT',
+  virginia: 'VA',
+  washington: 'WA',
+  'west virginia': 'WV',
+  wisconsin: 'WI',
+  wyoming: 'WY',
+}
 
 function Icon({ name, size = 18 }) {
   const paths = {
@@ -106,7 +212,7 @@ function normalizeState(value) {
 function recordName(record) {
   return record.name ?? record.facility_name ?? record.facilityName ??
     record.company_name ?? record.companyName ?? record.firm_name ??
-    record.firmName ?? record.company ?? record.title ?? record.headline ??
+    record.firmName ?? record.firm ?? record.company ?? record.title ?? record.headline ??
     'Unknown record'
 }
 
@@ -119,8 +225,27 @@ function recordCity(record) {
   return record.city ?? record.location_city ?? ''
 }
 
+function inferStateFromText(value) {
+  const normalized = ` ${String(value || '').toLowerCase().replace(/[^a-z]+/g, ' ')} `
+  const match = Object.entries(STATE_NAME_TO_CODE)
+    .find(([name]) => normalized.includes(` ${name} `))
+
+  return match?.[1] || ''
+}
+
 function recordState(record) {
-  return normalizeState(record.state ?? record.state_code ?? record.stateCode ?? '')
+  const direct = normalizeState(record.state ?? record.state_code ?? record.stateCode ?? '')
+
+  if (direct) return direct
+
+  return inferStateFromText([
+    record.title,
+    record.headline,
+    record.summary,
+    record.description,
+    record.address,
+    record.location,
+  ].filter(Boolean).join(' '))
 }
 
 function recordKey(record, type, index) {
@@ -130,18 +255,49 @@ function recordKey(record, type, index) {
   )
 }
 
+function coordinateOffset(record, type, index) {
+  const seed = `${type}-${recordKey(record, type, index)}-${recordName(record)}`
+  let hash = 0
+
+  for (let position = 0; position < seed.length; position += 1) {
+    hash = (hash * 31 + seed.charCodeAt(position)) % 9973
+  }
+
+  const latOffset = ((hash % 23) - 11) * 0.045
+  const lngOffset = (((Math.floor(hash / 23)) % 23) - 11) * 0.055
+  return [latOffset, lngOffset]
+}
+
+function stateFallbackCoordinates(record, type, index, state) {
+  const center = STATE_CENTERS[state]
+  if (!center) return { latitude: null, longitude: null }
+
+  const [latOffset, lngOffset] = coordinateOffset(record, type, index)
+  return {
+    latitude: center[0] + latOffset,
+    longitude: center[1] + lngOffset,
+  }
+}
+
 function normalizeRecord(record, type, index) {
   const { latitude, longitude } = readCoordinates(record)
+  const state = recordState(record)
+  const directCoordinates = isValidUSCoordinate(latitude, longitude)
+  const fallback = directCoordinates
+    ? { latitude, longitude }
+    : stateFallbackCoordinates(record, type, index, state)
+
   return {
     ...record,
     _mapKey: `${type}-${recordKey(record, type, index)}`,
     _recordType: type,
+    _locationApproximation: directCoordinates ? '' : fallback.latitude !== null ? 'state' : '',
     name: recordName(record),
     address: recordAddress(record),
     city: recordCity(record),
-    state: recordState(record),
-    lat: latitude,
-    lng: longitude,
+    state,
+    lat: fallback.latitude,
+    lng: fallback.longitude,
     priority: normalizePriority(record.priority ?? record.severity),
   }
 }
@@ -153,9 +309,9 @@ function markerColor(record) {
     Critical: '#fb7185',
     High: '#fb923c',
     Medium: '#facc15',
-    Low: '#86efac',
+    Low: '#aeb7c3',
   }
-  return colors[record.priority] || '#5ee3ad'
+  return colors[record.priority] || '#d8b76a'
 }
 
 function markerIcon(record, routeSelected = false) {
@@ -174,6 +330,10 @@ function markerIcon(record, routeSelected = false) {
 }
 
 function locationQuality(record) {
+  if (record._locationApproximation === 'state') {
+    return 'Approximate state-level marker'
+  }
+
   const status = String(record.geocode_status ?? record.geocodeStatus ?? '').toLowerCase()
   const result = String(record.geocode_result ?? record.geocodeResult ?? '').toLowerCase()
   if (status === 'complete' && record.address && record.address !== 'Address not published') {
@@ -283,7 +443,8 @@ export default function TerritoryMap({
   function toggleSetValue(setter, value) {
     setter(current => {
       const next = new Set(current)
-      next.has(value) ? next.delete(value) : next.add(value)
+      if (next.has(value)) next.delete(value)
+      else next.add(value)
       return next
     })
   }

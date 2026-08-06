@@ -1,7 +1,62 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import './ExecutiveCommandCenterPage.css'
 
 const PRIORITY_SCORE = { Critical: 100, High: 82, Medium: 60, Low: 35 }
+
+const DASHBOARD_MODES = [
+  ['daily', 'Daily food news'],
+  ['full', 'Full OS'],
+  ['sanitation', 'Sanitation'],
+  ['sales', 'Sales'],
+  ['recalls', 'USDA/FDA'],
+]
+
+const FILTERS = [
+  ['all', 'All signals'],
+  ['recalls', 'Official recalls'],
+  ['growth', 'New construction'],
+  ['facilities', 'Facilities'],
+  ['crm', 'Sales CRM'],
+]
+
+const SANITATION_MODULES = [
+  {
+    id: 'environmental',
+    module: 'environmental',
+    label: 'Environmental monitoring',
+    detail: 'Zone, organism, swab, corrective action, and verification records.',
+  },
+  {
+    id: 'atp',
+    module: 'atp',
+    label: 'ATP verification',
+    detail: 'RLU results, limits, failures, recleans, and release decisions.',
+  },
+  {
+    id: 'apc',
+    module: 'apc',
+    label: 'APC / micro data',
+    detail: 'APC, micro, lab status, specifications, and escalation tracking.',
+  },
+  {
+    id: 'mss',
+    module: 'mss',
+    label: 'MSS execution',
+    detail: 'Master sanitation schedule, frequencies, owners, due dates, and risk.',
+  },
+  {
+    id: 'ssops',
+    module: 'ssops',
+    label: 'SSOP control',
+    detail: 'Controlled sanitation procedures, revisions, approvals, and evidence.',
+  },
+  {
+    id: 'loto',
+    module: 'loto',
+    label: 'LOTO control',
+    detail: 'Equipment lockout records, authorized employees, and verification.',
+  },
+]
 
 function loadStored(key, fallback) {
   try {
@@ -9,6 +64,14 @@ function loadStored(key, fallback) {
     return value ? JSON.parse(value) : fallback
   } catch {
     return fallback
+  }
+}
+
+function saveStored(key, value) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Browser storage can be unavailable in private or locked-down contexts.
   }
 }
 
@@ -20,37 +83,246 @@ function money(value) {
   }).format(Number(value || 0))
 }
 
-function formatDate(value) {
-  if (!value) return 'Date pending'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return 'Date pending'
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+function compactNumber(value) {
+  return new Intl.NumberFormat('en-US', {
+    notation: Number(value || 0) >= 10000 ? 'compact' : 'standard',
+    maximumFractionDigits: 1,
+  }).format(Number(value || 0))
 }
 
-export default function ExecutiveCommandCenterPage({ recalls = [], projects = [], facilities = [], onNavigate, onOpenFacility }) {
-  const opportunities = loadStored('santera-crm-opportunities', [])
-  const relationships = loadStored('santera-relationship-contacts', [])
+function dateTime(value) {
+  const text = String(value || '')
+  const match = text.match(/\b(20\d{2})[-/]?(\d{2})[-/]?(\d{2})\b/)
+
+  if (match) {
+    return new Date(`${match[1]}-${match[2]}-${match[3]}T12:00:00`).getTime()
+  }
+
+  const parsed = new Date(text).getTime()
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+function formatDate(value) {
+  const time = dateTime(value)
+  if (!time) return 'Date pending'
+
+  return new Date(time).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
+function sortNewest(items) {
+  return [...items].sort((a, b) =>
+    dateTime(b.date || b.report_date || b.project_date) -
+      dateTime(a.date || a.report_date || a.project_date) ||
+    (PRIORITY_SCORE[b.priority] || 0) -
+      (PRIORITY_SCORE[a.priority] || 0) ||
+    Number(b.score || 0) - Number(a.score || 0)
+  )
+}
+
+function countBy(items, key) {
+  return items.reduce((totals, item) => {
+    const value = item[key] || 'Unknown'
+    totals[value] = (totals[value] || 0) + 1
+    return totals
+  }, {})
+}
+
+function sourceLabel(status, emptyLabel) {
+  if (!status) return emptyLabel
+  const mode = status.mode && status.mode !== 'unknown' ? status.mode : 'source'
+  return `${status.sourceMode || emptyLabel} (${mode})`
+}
+
+function latestLoadedLabel(value) {
+  if (!value) return 'Not loaded yet'
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime())
+    ? 'Loaded this session'
+    : parsed.toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      })
+}
+
+function openExternal(url) {
+  if (!url || url === '#') return
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
+export default function ExecutiveCommandCenterPage({
+  recalls = [],
+  projects = [],
+  facilities = [],
+  foodNews = [],
+  sourceStatus = {},
+  onNavigate,
+  onOpenFacility,
+  onOpenSanitationModule,
+  onSync,
+}) {
+  const [lens, setLens] = useState('all')
+  const [dashboardMode, setDashboardMode] = useState(() =>
+    loadStored('santera-dashboard-mode', 'daily')
+  )
+
+  const opportunities = useMemo(
+    () => loadStored('santera-crm-opportunities', []),
+    []
+  )
+  const relationships = useMemo(
+    () => loadStored('santera-relationship-contacts', []),
+    []
+  )
+  const sanitationRecords = useMemo(
+    () => loadStored('santera-sanitation-records', {}),
+    []
+  )
+
+  useEffect(() => {
+    saveStored('santera-dashboard-mode', dashboardMode)
+  }, [dashboardMode])
 
   const metrics = useMemo(() => {
-    const pipeline = opportunities.reduce((sum, item) => sum + Number(item.annualValue || 0), 0)
-    const weighted = opportunities.reduce((sum, item) => sum + Number(item.annualValue || 0) * (Number(item.probability || 0) / 100), 0)
-    const dueFollowUps = relationships.filter(item => item.nextFollowUp && new Date(item.nextFollowUp) <= new Date()).length
-    const strongRelationships = relationships.filter(item => Number(item.strength || 0) >= 75).length
-    const highPriorityRecalls = recalls.filter(item => ['Critical', 'High'].includes(item.priority)).length
-    const highPriorityProjects = projects.filter(item => ['Critical', 'High'].includes(item.priority)).length
-    return { pipeline, weighted, dueFollowUps, strongRelationships, highPriorityRecalls, highPriorityProjects }
-  }, [opportunities, relationships, recalls, projects])
+    const recallSources = countBy(recalls, 'source')
+    const pipeline = opportunities.reduce(
+      (sum, item) => sum + Number(item.annualValue || 0),
+      0
+    )
+    const dueFollowUps = relationships.filter(
+      item => item.nextFollowUp && new Date(item.nextFollowUp) <= new Date()
+    ).length
+    const highPriorityRecalls = recalls.filter(item =>
+      ['Critical', 'High'].includes(item.priority)
+    ).length
+    const highPriorityProjects = projects.filter(item =>
+      ['Critical', 'High'].includes(item.priority)
+    ).length
+
+    return [
+      {
+        id: 'facilities',
+        focus: 'facilities',
+        label: 'Facilities loaded',
+        value: facilities.length,
+        display: compactNumber(facilities.length),
+        detail: 'Plant and prospect records in the workspace',
+        view: 'facilities',
+        sortValue: facilities.length,
+      },
+      {
+        id: 'recalls',
+        focus: 'recalls',
+        label: 'Official recalls',
+        value: recalls.length,
+        display: compactNumber(recalls.length),
+        detail: `${recallSources.FDA || 0} FDA / ${recallSources.USDA || 0} USDA`,
+        view: 'recalls',
+        sortValue: recalls.length,
+      },
+      {
+        id: 'growth',
+        focus: 'growth',
+        label: 'New construction leads',
+        value: projects.length,
+        display: compactNumber(projects.length),
+        detail: `${highPriorityProjects} high-priority construction signals`,
+        view: 'construction',
+        sortValue: projects.length,
+      },
+      {
+        id: 'priority-recalls',
+        focus: 'recalls',
+        label: 'High-risk recalls',
+        value: highPriorityRecalls,
+        display: compactNumber(highPriorityRecalls),
+        detail: 'Critical and high-priority records',
+        view: 'recalls',
+        sortValue: highPriorityRecalls,
+      },
+      {
+        id: 'crm',
+        focus: 'crm',
+        label: 'Sales opportunities',
+        value: opportunities.length,
+        display: compactNumber(opportunities.length),
+        detail: `${money(pipeline)} unweighted pipeline`,
+        view: 'crm',
+        sortValue: opportunities.length,
+      },
+      {
+        id: 'follow-ups',
+        focus: 'crm',
+        label: 'Follow-ups due',
+        value: dueFollowUps,
+        display: compactNumber(dueFollowUps),
+        detail: 'Relationship actions due today or earlier',
+        view: 'crm',
+        sortValue: dueFollowUps,
+      },
+    ].sort((a, b) => b.sortValue - a.sortValue)
+  }, [facilities.length, opportunities, projects, recalls, relationships])
+
+  const sourcePanels = useMemo(() => [
+    {
+      id: 'recalls',
+      label: 'Recall source',
+      value: sourceLabel(sourceStatus.recalls, 'FDA/openFDA + USDA FSIS'),
+      count: recalls.length,
+      view: 'recalls',
+    },
+    {
+      id: 'projects',
+      label: 'Growth source',
+      value: sourceLabel(sourceStatus.projects, 'Public construction feeds'),
+      count: projects.length,
+      view: 'construction',
+    },
+    {
+      id: 'facilities',
+      label: 'Facility source',
+      value: sourceLabel(sourceStatus.facilities, 'Cloudflare D1'),
+      count: facilities.length,
+      view: 'facilities',
+    },
+    {
+      id: 'news',
+      label: 'Food news',
+      value: sourceLabel(sourceStatus.news, 'Public food news RSS'),
+      count: foodNews.length,
+      view: 'industry',
+    },
+    {
+      id: 'loaded',
+      label: 'Loaded',
+      value: latestLoadedLabel(sourceStatus.loadedAt),
+      count: recalls.length + projects.length + facilities.length + foodNews.length,
+      view: 'industry',
+    },
+  ], [facilities.length, foodNews.length, projects.length, recalls.length, sourceStatus])
 
   const rankedFacilities = useMemo(() => {
     const facilityMap = new Map()
 
     facilities.forEach(facility => {
-      const name = facility.name || facility.facility_name || facility.company || 'Unnamed facility'
+      const name =
+        facility.name ||
+        facility.facility_name ||
+        facility.company ||
+        'Unnamed facility'
       facilityMap.set(name.toLowerCase(), {
         facility,
         name,
-        location: [facility.city, facility.state].filter(Boolean).join(', ') || 'Location pending',
+        location:
+          [facility.city, facility.state].filter(Boolean).join(', ') ||
+          'Location pending',
         score: Number(facility.score || 35),
+        signalCount: 0,
         signals: [],
       })
     })
@@ -58,123 +330,548 @@ export default function ExecutiveCommandCenterPage({ recalls = [], projects = []
     recalls.forEach(recall => {
       const key = String(recall.firm || '').toLowerCase()
       const record = facilityMap.get(key)
-      if (record) {
-        record.score += PRIORITY_SCORE[recall.priority] || 40
-        record.signals.push(`${recall.priority || 'Medium'} recall`)
-      }
+      if (!record) return
+      record.score += (PRIORITY_SCORE[recall.priority] || 40) / 6
+      record.signalCount += 1
+      record.signals.push(`${recall.priority || 'Medium'} recall`)
     })
 
     projects.forEach(project => {
       const text = `${project.title || ''} ${project.description || ''}`.toLowerCase()
       facilityMap.forEach((record, key) => {
-        if (key.length > 4 && text.includes(key)) {
-          record.score += PRIORITY_SCORE[project.priority] || 45
-          record.signals.push('Expansion activity')
-        }
+        if (key.length <= 4 || !text.includes(key)) return
+        record.score += (PRIORITY_SCORE[project.priority] || 45) / 7
+        record.signalCount += 1
+        record.signals.push('Expansion signal')
       })
     })
 
     opportunities.forEach(opportunity => {
       const record = facilityMap.get(String(opportunity.facility || '').toLowerCase())
-      if (record) {
-        record.score += Number(opportunity.probability || 0)
-        record.signals.push(`${opportunity.stage} opportunity`)
-      }
+      if (!record) return
+      record.score += Number(opportunity.probability || 0) / 5
+      record.signalCount += 1
+      record.signals.push(`${opportunity.stage || 'CRM'} opportunity`)
     })
 
     return [...facilityMap.values()]
-      .map(record => ({ ...record, score: Math.min(100, Math.round(record.score / Math.max(1, record.signals.length || 1))) }))
-      .sort((a, b) => b.score - a.score)
+      .map(record => ({
+        ...record,
+        score: Math.min(100, Math.round(record.score)),
+      }))
+      .sort((a, b) =>
+        b.signalCount - a.signalCount ||
+        b.score - a.score ||
+        a.name.localeCompare(b.name)
+      )
       .slice(0, 8)
-  }, [facilities, recalls, projects, opportunities])
+  }, [facilities, opportunities, projects, recalls])
 
-  const recommendations = useMemo(() => {
-    const items = []
-    if (metrics.dueFollowUps) items.push({ level: 'urgent', title: `${metrics.dueFollowUps} executive follow-up${metrics.dueFollowUps === 1 ? '' : 's'} due`, action: 'Open CRM', view: 'crm' })
-    if (metrics.highPriorityRecalls) items.push({ level: 'critical', title: `Review ${metrics.highPriorityRecalls} high-priority recall signal${metrics.highPriorityRecalls === 1 ? '' : 's'}`, action: 'Review recalls', view: 'recalls' })
-    if (metrics.highPriorityProjects) items.push({ level: 'growth', title: `${metrics.highPriorityProjects} expansion opportunities need qualification`, action: 'Open expansion intelligence', view: 'construction' })
-    if (!opportunities.length) items.push({ level: 'growth', title: 'Convert top-ranked facilities into CRM opportunities', action: 'Create opportunities', view: 'crm' })
-    if (!items.length) items.push({ level: 'stable', title: 'Portfolio is current. Continue relationship development.', action: 'Open facilities', view: 'facilities' })
-    return items.slice(0, 5)
-  }, [metrics, opportunities.length])
+  const recallFirmRanking = useMemo(() => {
+    const byFirm = new Map()
+    recalls.forEach(recall => {
+      const firm = recall.firm || 'Unknown firm'
+      const key = firm.toLowerCase()
+      const current = byFirm.get(key) || {
+        name: firm,
+        location: [recall.city, recall.state].filter(Boolean).join(', '),
+        count: 0,
+        score: 0,
+        latestDate: '',
+        signals: [],
+      }
+
+      current.count += 1
+      current.score = Math.max(current.score, Number(recall.score || 0))
+      if (dateTime(recall.date) >= dateTime(current.latestDate)) {
+        current.latestDate = recall.date
+        current.location = [recall.city, recall.state].filter(Boolean).join(', ')
+        current.signals = [recall.product, recall.reason].filter(Boolean)
+      }
+      byFirm.set(key, current)
+    })
+
+    return [...byFirm.values()]
+      .sort((a, b) =>
+        b.count - a.count ||
+        dateTime(b.latestDate) - dateTime(a.latestDate) ||
+        b.score - a.score
+      )
+      .slice(0, 8)
+  }, [recalls])
+
+  const signalFeed = useMemo(() => {
+    const records = [
+      ...recalls.map(item => ({
+        id: `recall-${item.id || item.firm}-${item.date}`,
+        focus: 'recalls',
+        type: 'Recall',
+        source: item.officialSource || item.source || 'Official source',
+        title: item.firm || 'Unknown firm',
+        detail: item.reason || item.product || 'Recall record',
+        date: item.date,
+        priority: item.priority,
+        url: item.url,
+        view: 'recalls',
+      })),
+      ...projects.map(item => ({
+        id: `project-${item.id || item.title}-${item.date}`,
+        focus: 'growth',
+        type: 'New construction',
+        source: item.source || 'Public source',
+        title: item.title || 'Construction lead',
+        detail: item.description || item.stage || 'Public construction signal',
+        date: item.date,
+        priority: item.priority,
+        url: item.url,
+        view: 'construction',
+      })),
+    ]
+
+    return sortNewest(records).slice(0, 12)
+  }, [projects, recalls])
+
+  const visibleMetrics = lens === 'all'
+    ? metrics
+    : metrics.filter(metric => metric.focus === lens)
+  const visibleFeed = lens === 'all'
+    ? signalFeed.slice(0, 7)
+    : signalFeed.filter(item => item.focus === lens).slice(0, 7)
+  const latestRecall = sortNewest(recalls)[0]
+  const pipeline = opportunities.reduce(
+    (sum, item) => sum + Number(item.annualValue || 0),
+    0
+  )
+  const weighted = opportunities.reduce(
+    (sum, item) =>
+      sum +
+      Number(item.annualValue || 0) *
+        (Number(item.probability || 0) / 100),
+    0
+  )
+  const forecast = pipeline ? Math.round((weighted / pipeline) * 100) : 0
+  const sourceMix = Object.entries(countBy(recalls, 'source')).sort((a, b) => b[1] - a[1])
+  const maxSourceCount = Math.max(1, ...sourceMix.map(([, value]) => value))
+  const sourceErrors = [
+    ...(sourceStatus.recalls?.errors || []),
+    ...(sourceStatus.projects?.errors || []),
+    ...(sourceStatus.facilities?.errors || []),
+  ].filter(Boolean)
+  const loadedRecords = recalls.length + projects.length + facilities.length
+  const activeSourceCount = [
+    recalls.length > 0,
+    projects.length > 0,
+    facilities.length > 0,
+  ].filter(Boolean).length
+  const aiReady = loadedRecords > 0
+  const highRiskRecallCount = recalls.filter(item =>
+    ['Critical', 'High'].includes(item.priority)
+  ).length
+  const highPriorityProjectCount = projects.filter(item =>
+    ['Critical', 'High'].includes(item.priority) || Number(item.score || 0) >= 75
+  ).length
+  const newsCategories = countBy(foodNews, 'category')
+  const dailyNews = sortNewest(foodNews).slice(0, dashboardMode === 'daily' ? 14 : 7)
+  const sanitationModuleCards = SANITATION_MODULES.map(module => {
+    const records = sanitationRecords[module.id] || []
+    const openItems = records.filter(item =>
+      !/closed|complete|approved|effective|pass|released/i.test(`${item.status || ''} ${item.verification || ''}`)
+    ).length
+
+    return {
+      ...module,
+      value: records.length,
+      openItems,
+    }
+  })
+  const sanitationRecordCount = sanitationModuleCards.reduce((sum, item) => sum + item.value, 0)
+  const showSanitationCommand = ['daily', 'full', 'sanitation'].includes(dashboardMode)
+  const showSalesCommand = ['daily', 'full', 'sales'].includes(dashboardMode)
+  const showRecallCommand = ['daily', 'full', 'recalls'].includes(dashboardMode)
+  const salesFocusCards = [
+    {
+      id: 'sales',
+      eyebrow: 'SALES COMMAND',
+      title: 'Territory pipeline and follow-up focus',
+      value: money(pipeline),
+      detail: `${opportunities.length.toLocaleString()} active opportunities / ${money(weighted)} weighted forecast`,
+      action: 'Open sales CRM',
+      view: 'crm',
+    },
+    {
+      id: 'recalls',
+      eyebrow: 'USDA + FDA RECALLS',
+      title: 'Official recall pressure by importance and date',
+      value: compactNumber(highRiskRecallCount),
+      detail: `${recalls.length.toLocaleString()} official records loaded / newest ${latestRecall ? formatDate(latestRecall.date) : 'pending'}`,
+      action: 'Review recalls',
+      view: 'recalls',
+    },
+    {
+      id: 'construction',
+      eyebrow: 'NEW CONSTRUCTION',
+      title: 'Plants, expansions, openings, and startup windows',
+      value: compactNumber(projects.length),
+      detail: `${highPriorityProjectCount.toLocaleString()} high-priority construction or expansion signals`,
+      action: 'Open construction leads',
+      view: 'construction',
+    },
+  ]
+  const modeLens = {
+    daily: 'all',
+    full: 'all',
+    sanitation: 'facilities',
+    sales: 'crm',
+    recalls: 'recalls',
+  }
 
   return (
     <div className="executive-command-center">
-      <section className="ecc-hero">
-        <div>
-          <p className="ecc-eyebrow">SANTERA EXECUTIVE COMMAND CENTER</p>
-          <h2>Good afternoon, Travis.</h2>
-          <p>Your national sanitation growth, facility intelligence, relationship health, and revenue forecast are consolidated below.</p>
+      <section className="ecc-daily-brief" aria-label="Daily food news opening">
+        <div className="ecc-daily-brief__header">
+          <div>
+            <p className="ecc-eyebrow">TODAY'S FOOD INTELLIGENCE</p>
+            <h2>Daily food news, safety signals, recalls, manufacturing movement, and sanitation context.</h2>
+            <span>
+              Live public RSS results from the last 24 hours. Open the source for the full article and verification.
+            </span>
+          </div>
+
+          <div className="ecc-dashboard-selector" aria-label="Dashboard focus">
+            {DASHBOARD_MODES.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={dashboardMode === id ? 'is-active' : ''}
+                onClick={() => {
+                  setDashboardMode(id)
+                  setLens(modeLens[id] || 'all')
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="ecc-priority-score">
-          <strong>{rankedFacilities[0]?.score || '--'}</strong>
-          <span>Top opportunity score</span>
+
+        <div className="ecc-news-layout">
+          <div className="ecc-news-list">
+            {dailyNews.map(item => (
+              <article key={item.id}>
+                <div>
+                  <span>{item.category}</span>
+                  <small>{formatDate(item.date)}</small>
+                </div>
+                <h3>{item.title}</h3>
+                <p>{item.description || 'Open the source for the full food-industry report.'}</p>
+                <footer>
+                  <small>{item.source}</small>
+                  {item.url ? (
+                    <button type="button" onClick={() => openExternal(item.url)}>Open source</button>
+                  ) : (
+                    <button type="button" disabled>Source pending</button>
+                  )}
+                </footer>
+              </article>
+            ))}
+
+            {!dailyNews.length && (
+              <div className="ecc-empty">
+                <strong>No food news loaded for the last 24 hours.</strong>
+                <span>Sync Data will retry the public food-news RSS feed and keep this panel empty if no source-linked records return.</span>
+                <button type="button" onClick={onSync}>Load food news</button>
+              </div>
+            )}
+          </div>
+
+          <aside className="ecc-news-summary">
+            <span>Loaded news</span>
+            <strong>{foodNews.length.toLocaleString()}</strong>
+            <small>{Object.entries(newsCategories).slice(0, 4).map(([key, value]) => `${key}: ${value}`).join(' / ') || 'Awaiting daily feed'}</small>
+            <button type="button" onClick={() => onNavigate?.('industry')}>Open industry center</button>
+          </aside>
         </div>
       </section>
 
+      <section className="ecc-hero">
+        <div className="ecc-hero__copy">
+          <p className="ecc-eyebrow">SANTERA SANITATION OPERATING SYSTEM</p>
+          <h2>Enterprise food sanitation command from swab to sale.</h2>
+          <p>
+            Santera brings environmental monitoring, ATP, APC, MSS, SSOPs, LOTO, pre-op, CAPA,
+            recall intelligence, routes, territories, and sales growth into one controlled platform.
+          </p>
+          <div className="ecc-hero__actions">
+            <button className="ecc-action ecc-action--primary" type="button" onClick={onSync}>Sync live sources</button>
+            <button className="ecc-action" type="button" onClick={() => onOpenSanitationModule?.('command')}>Open Sanitation OS</button>
+            <button className="ecc-action" type="button" onClick={() => onNavigate?.('construction')}>New construction</button>
+            <button className="ecc-action" type="button" onClick={() => onNavigate?.('map')}>Open map</button>
+          </div>
+        </div>
+
+        <aside className="ecc-command-tile">
+          <span>Sanitation record base</span>
+          <strong>{sanitationRecordCount.toLocaleString()}</strong>
+          <small>EM, ATP, APC, MSS, SSOP, and LOTO records stored locally until connected sources are approved.</small>
+          <button type="button" onClick={() => onOpenSanitationModule?.('command')}>Review OS</button>
+        </aside>
+      </section>
+
+      {showSanitationCommand && (
+        <section className="ecc-sanitation-command" aria-label="Full sanitation operating system">
+          <header>
+            <div>
+              <p className="ecc-eyebrow">FULL SANITATION PLATFORM</p>
+              <h3>Environmental monitoring, ATP, APC, MSS, SSOPs, and LOTO are first-class operating lanes.</h3>
+            </div>
+            <button type="button" onClick={() => onOpenSanitationModule?.('command')}>Open full OS</button>
+          </header>
+
+          <div className="ecc-sanitation-command__grid">
+            {sanitationModuleCards.map(card => (
+              <button key={card.id} type="button" onClick={() => onOpenSanitationModule?.(card.module)}>
+                <span>{card.label}</span>
+                <strong>{card.value.toLocaleString()}</strong>
+                <small>{card.detail}</small>
+                <em>{card.openItems ? `${card.openItems} open` : 'Ready'}</em>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="ecc-source-strip" aria-label="Data source status">
+        {sourcePanels.map(panel => (
+          <button key={panel.id} type="button" onClick={() => onNavigate?.(panel.view)}>
+            <span>{panel.label}</span>
+            <strong>{compactNumber(panel.count)}</strong>
+            <small>{panel.value}</small>
+          </button>
+        ))}
+      </section>
+
+      {showSalesCommand && (
+        <section className="ecc-growth-pillars" aria-label="Santera sales and growth focus">
+          <header>
+            <div>
+              <p className="ecc-eyebrow">BUSINESS DEVELOPMENT PRIORITIES</p>
+              <h3>Sales, recalls, and construction stay highlighted without taking over the sanitation OS.</h3>
+            </div>
+            <button type="button" onClick={() => onNavigate?.('territories')}>Open territory command</button>
+          </header>
+
+          <div className="ecc-growth-pillars__grid">
+            {salesFocusCards.map(card => (
+              <button key={card.id} type="button" onClick={() => onNavigate?.(card.view)}>
+                <span>{card.eyebrow}</span>
+                <strong>{card.value}</strong>
+                <h4>{card.title}</h4>
+                <small>{card.detail}</small>
+                <em>{card.action}</em>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="ecc-ai-strip" aria-label="Santera AI status">
+        <article>
+          <span>AI decision layer</span>
+          <strong>{aiReady ? 'Online' : 'Waiting for data'}</strong>
+          <small>
+            Grounded ranking across recalls, facilities, growth signals, CRM records, and follow-up context.
+          </small>
+        </article>
+        <article>
+          <span>Source coverage</span>
+          <strong>{activeSourceCount}/3</strong>
+          <small>Official recalls, construction signals, and D1 facility records.</small>
+        </article>
+        <article>
+          <span>Automation posture</span>
+          <strong>Approval-first</strong>
+          <small>Santera can prepare work, but provider sends and tenant writes stay controlled.</small>
+        </article>
+        <button type="button" onClick={() => onNavigate?.('automation')}>
+          Open Sanitation OS
+        </button>
+      </section>
+
+      {sourceErrors.length > 0 && (
+        <div className="ecc-source-alert">
+          <strong>Source warning</strong>
+          <span>{sourceErrors[0]}</span>
+          <button type="button" onClick={onSync}>Retry sync</button>
+        </div>
+      )}
+
+      <nav className="ecc-lens-tabs" aria-label="Dashboard filters">
+        {FILTERS.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className={lens === id ? 'is-active' : ''}
+            onClick={() => setLens(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
       <section className="ecc-metrics">
-        <article><span>Total pipeline</span><strong>{money(metrics.pipeline)}</strong><small>Annual contract potential</small></article>
-        <article><span>Weighted forecast</span><strong>{money(metrics.weighted)}</strong><small>Probability-adjusted revenue</small></article>
-        <article><span>Priority recalls</span><strong>{metrics.highPriorityRecalls}</strong><small>Critical and high signals</small></article>
-        <article><span>Expansion signals</span><strong>{metrics.highPriorityProjects}</strong><small>High-priority projects</small></article>
-        <article><span>Strong relationships</span><strong>{metrics.strongRelationships}</strong><small>Relationship score 75+</small></article>
-        <article><span>Follow-ups due</span><strong>{metrics.dueFollowUps}</strong><small>Executive actions required</small></article>
+        {(visibleMetrics.length ? visibleMetrics : metrics).map(metric => (
+          <button key={metric.id} type="button" onClick={() => onNavigate?.(metric.view)}>
+            <span>{metric.label}</span>
+            <strong>{metric.display}</strong>
+            <small>{metric.detail}</small>
+          </button>
+        ))}
       </section>
 
       <section className="ecc-grid ecc-grid--primary">
-        <article className="ecc-panel ecc-briefing">
-          <header><div><p className="ecc-eyebrow">AI DAILY BRIEFING</p><h3>What requires attention today</h3></div><span>Live portfolio</span></header>
-          <div className="ecc-recommendations">
-            {recommendations.map((item, index) => (
-              <button key={`${item.title}-${index}`} type="button" className={`ecc-recommendation is-${item.level}`} onClick={() => onNavigate?.(item.view)}>
-                <span>{String(index + 1).padStart(2, '0')}</span>
-                <div><strong>{item.title}</strong><small>{item.action}</small></div>
-                <em>→</em>
-              </button>
+        <article className="ecc-panel ecc-live-feed">
+          <header>
+            <div>
+              <p className="ecc-eyebrow">NEWEST SOURCE SIGNALS</p>
+              <h3>Most recent records entering Santera</h3>
+            </div>
+            <button type="button" onClick={() => onNavigate?.(lens === 'growth' ? 'construction' : 'recalls')}>Open data</button>
+          </header>
+
+          <div className="ecc-signal-list">
+            {visibleFeed.map(item => (
+              <article key={item.id}>
+                <div className="ecc-signal-type">
+                  <span>{item.type}</span>
+                  <small>{formatDate(item.date)}</small>
+                </div>
+                <div>
+                  <strong>{item.title}</strong>
+                  <p>{item.detail}</p>
+                  <small>{item.source} / {item.priority || 'Medium'} priority</small>
+                </div>
+                <div className="ecc-signal-actions">
+                  <button type="button" onClick={() => onNavigate?.(item.view)}>Open module</button>
+                  {item.url && item.url !== '#' && (
+                    <button type="button" onClick={() => openExternal(item.url)}>Open source</button>
+                  )}
+                </div>
+              </article>
             ))}
+
+            {!visibleFeed.length && (
+              <div className="ecc-empty">
+                <strong>No records loaded for this filter.</strong>
+                <span>Run Sync Data to pull official recall feeds and source-linked growth signals.</span>
+                <button type="button" onClick={onSync}>Sync live sources</button>
+              </div>
+            )}
           </div>
         </article>
 
         <article className="ecc-panel ecc-forecast">
-          <header><div><p className="ecc-eyebrow">REVENUE FORECAST</p><h3>Pipeline confidence</h3></div></header>
-          <div className="ecc-forecast-ring" style={{ '--forecast': metrics.pipeline ? Math.min(100, Math.round(metrics.weighted / metrics.pipeline * 100)) : 0 }}>
-            <div><strong>{metrics.pipeline ? Math.round(metrics.weighted / metrics.pipeline * 100) : 0}%</strong><span>weighted confidence</span></div>
+          <header>
+            <div>
+              <p className="ecc-eyebrow">CRM FORECAST</p>
+              <h3>Pipeline from saved opportunities</h3>
+            </div>
+            <button type="button" onClick={() => onNavigate?.('crm')}>Open CRM</button>
+          </header>
+
+          <div className="ecc-forecast-ring" style={{ '--forecast': forecast }}>
+            <div>
+              <strong>{forecast}%</strong>
+              <span>weighted</span>
+            </div>
           </div>
-          <div className="ecc-forecast-values"><span>Unweighted <strong>{money(metrics.pipeline)}</strong></span><span>Forecast <strong>{money(metrics.weighted)}</strong></span></div>
+
+          <div className="ecc-forecast-values">
+            <button type="button" onClick={() => onNavigate?.('crm')}>
+              <span>Unweighted</span>
+              <strong>{money(pipeline)}</strong>
+            </button>
+            <button type="button" onClick={() => onNavigate?.('crm')}>
+              <span>Forecast</span>
+              <strong>{money(weighted)}</strong>
+            </button>
+          </div>
         </article>
       </section>
 
       <section className="ecc-grid">
         <article className="ecc-panel ecc-ranking">
-          <header><div><p className="ecc-eyebrow">EXECUTIVE OPPORTUNITY RANKING</p><h3>Facilities with the strongest combined signals</h3></div><button type="button" onClick={() => onNavigate?.('facilities')}>View all plants</button></header>
+          <header>
+            <div>
+              <p className="ecc-eyebrow">TERRITORY PRIORITY</p>
+              <h3>{rankedFacilities.length ? 'Facilities with the strongest combined signals' : 'Recall firms with the most records'}</h3>
+            </div>
+            <button type="button" onClick={() => onNavigate?.(rankedFacilities.length ? 'facilities' : 'recalls')}>
+              View all
+            </button>
+          </header>
+
           <div className="ecc-ranking-list">
-            {rankedFacilities.map((record, index) => (
+            {rankedFacilities.length > 0 && rankedFacilities.map((record, index) => (
               <button key={record.facility.id || record.name} type="button" onClick={() => onOpenFacility?.(record.facility)}>
                 <span className="ecc-rank">{index + 1}</span>
-                <div><strong>{record.name}</strong><small>{record.location}</small><em>{record.signals.slice(0, 2).join(' · ') || 'Facility intelligence record'}</em></div>
-                <span className="ecc-score">{record.score}</span>
+                <div>
+                  <strong>{record.name}</strong>
+                  <small>{record.location}</small>
+                  <em>{record.signals.slice(0, 2).join(' / ') || 'Facility intelligence record'}</em>
+                </div>
+                <span className="ecc-score">{record.signalCount || record.score}</span>
               </button>
             ))}
-            {!rankedFacilities.length && <div className="ecc-empty">Facility intelligence will appear after the database loads.</div>}
+
+            {!rankedFacilities.length && recallFirmRanking.map((record, index) => (
+              <button key={record.name} type="button" onClick={() => onNavigate?.('recalls')}>
+                <span className="ecc-rank">{index + 1}</span>
+                <div>
+                  <strong>{record.name}</strong>
+                  <small>{record.location || 'Location not published'}</small>
+                  <em>{record.signals.filter(Boolean).slice(0, 2).join(' / ') || 'Official recall record'}</em>
+                </div>
+                <span className="ecc-score">{record.count}</span>
+              </button>
+            ))}
+
+            {!rankedFacilities.length && !recallFirmRanking.length && (
+              <div className="ecc-empty">
+                <strong>No facility or recall ranking loaded.</strong>
+                <span>Sync official sources to build the first territory ranking.</span>
+                <button type="button" onClick={onSync}>Sync live sources</button>
+              </div>
+            )}
           </div>
         </article>
 
-        <article className="ecc-panel ecc-signals">
-          <header><div><p className="ecc-eyebrow">LATEST INTELLIGENCE</p><h3>New signals entering the platform</h3></div></header>
-          <div className="ecc-signal-list">
-            {[...recalls.slice(0, 4).map(item => ({ type: 'Recall', title: item.firm, detail: item.reason || item.product, date: item.date, priority: item.priority })), ...projects.slice(0, 4).map(item => ({ type: 'Expansion', title: item.title, detail: item.description, date: item.date, priority: item.priority }))]
-              .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
-              .slice(0, 6)
-              .map((item, index) => <article key={`${item.type}-${index}`}><span className={`is-${String(item.priority || 'medium').toLowerCase()}`}>{item.type}</span><div><strong>{item.title}</strong><p>{item.detail}</p><small>{formatDate(item.date)} · {item.priority || 'Medium'} priority</small></div></article>)}
-          </div>
-        </article>
-      </section>
+        {showRecallCommand && <article className="ecc-panel ecc-source-mix">
+          <header>
+            <div>
+              <p className="ecc-eyebrow">OFFICIAL RECALL MIX</p>
+              <h3>FDA and USDA record distribution</h3>
+            </div>
+            <button type="button" onClick={() => onNavigate?.('industry')}>Sources</button>
+          </header>
 
-      <section className="ecc-quick-actions">
-        <button type="button" onClick={() => onNavigate?.('construction')}><strong>Expansion Intelligence</strong><span>Review national growth signals</span></button>
-        <button type="button" onClick={() => onNavigate?.('crm')}><strong>CRM Opportunity Engine</strong><span>Manage pipeline and outreach</span></button>
-        <button type="button" onClick={() => onNavigate?.('route')}><strong>Route Center</strong><span>Plan the next facility visits</span></button>
-        <button type="button" onClick={() => onNavigate?.('recalls')}><strong>Recall Intelligence</strong><span>Review food safety signals</span></button>
+          <div className="ecc-source-bars">
+            {sourceMix.map(([source, count]) => (
+              <button key={source} type="button" onClick={() => onNavigate?.('recalls')}>
+                <span>{source}</span>
+                <div><i style={{ width: `${Math.max(6, count / maxSourceCount * 100)}%` }} /></div>
+                <strong>{count.toLocaleString()}</strong>
+              </button>
+            ))}
+
+            {!sourceMix.length && (
+              <div className="ecc-empty">
+                <strong>No official recall source mix yet.</strong>
+                <span>Santera will populate this from FDA/openFDA and USDA FSIS when the feed loads.</span>
+                <button type="button" onClick={onSync}>Load recalls</button>
+              </div>
+            )}
+          </div>
+        </article>}
       </section>
     </div>
   )

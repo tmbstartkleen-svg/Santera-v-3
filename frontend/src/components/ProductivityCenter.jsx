@@ -2,14 +2,20 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import './ProductivityCenter.css'
 
 const NAVIGATION = [
-  ['dashboard', 'Overview'],
+  ['dashboard', 'Executive Command'],
+  ['mission', 'Mission Control'],
+  ['map', 'GIS Opportunity Map'],
+  ['territories', 'Territory Command'],
+  ['crm', 'CRM Opportunity Engine'],
+  ['calendar', 'Calendar Command'],
+  ['integrations', 'Integration Center'],
   ['recalls', 'Recall Intelligence'],
-  ['construction', 'Construction'],
+  ['construction', 'Expansion Intelligence'],
   ['facilities', 'Facilities'],
-  ['map', 'Facility Map'],
-  ['route', 'Route Planner'],
-  ['collaboration', 'Team & Admin'],
-  ['automation', 'Automation & AI'],
+  ['route', 'Route Center'],
+  ['admin', 'Team & Admin'],
+  ['automation', 'Sanitation OS'],
+  ['reports', 'Data & License'],
 ]
 
 const BUILT_IN_SEARCHES = [
@@ -17,6 +23,8 @@ const BUILT_IN_SEARCHES = [
   { id: 'high', name: 'High-priority opportunities', query: 'High', view: 'dashboard' },
   { id: 'recalls', name: 'Recent recall prospects', query: 'recall', view: 'recalls' },
   { id: 'construction', name: 'Construction opportunities', query: 'construction', view: 'construction' },
+  { id: 'territories', name: 'Territory opportunities', query: '', view: 'territories' },
+  { id: 'microsoft', name: 'Microsoft integrations', query: '', view: 'integrations' },
 ]
 
 function text(value) {
@@ -73,8 +81,10 @@ export default function ProductivityCenter({
     const quickActions = [
       { key: 'action-refresh-search', group: 'Quick actions', title: 'Search current workspace', subtitle: currentSearch ? `Current filter: ${currentSearch}` : 'Move focus to the workspace search', run: () => onApplySearch(currentSearch) },
       { key: 'action-new-task', group: 'Quick actions', title: 'Create a follow-up task', subtitle: 'Open Automation & AI', run: () => onNavigate('automation') },
-      { key: 'action-team', group: 'Quick actions', title: 'Assign work to a teammate', subtitle: 'Open Team & Admin', run: () => onNavigate('collaboration') },
+      { key: 'action-team', group: 'Quick actions', title: 'Assign work to a teammate', subtitle: 'Open Team & Admin', run: () => onNavigate('admin') },
       { key: 'action-route', group: 'Quick actions', title: 'Plan a facility route', subtitle: 'Open Route Planner', run: () => onNavigate('route') },
+      { key: 'action-calendar', group: 'Quick actions', title: 'Export calendar to Apple or Outlook', subtitle: 'Open Calendar Command', run: () => onNavigate('calendar') },
+      { key: 'action-crm', group: 'Quick actions', title: 'Open territory CRM', subtitle: 'Open CRM Opportunity Engine', run: () => onNavigate('crm') },
     ]
 
     const facilityResults = facilities.slice(0, 500).map(facility => ({

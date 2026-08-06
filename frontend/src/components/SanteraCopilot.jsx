@@ -16,7 +16,7 @@ export default function SanteraCopilot({
 
   useEffect(() => {
     function handleKeyDown(event) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'j') {
         event.preventDefault()
         setOpen(value => !value)
       }
@@ -73,8 +73,9 @@ export default function SanteraCopilot({
         onClick={() => setOpen(true)}
         aria-label="Open Santera Copilot"
       >
+        <i aria-hidden="true">AI</i>
         <span>Ask Santera</span>
-        <kbd>⌘K</kbd>
+        <kbd>⌘J</kbd>
       </button>
 
       {open && (
@@ -82,8 +83,8 @@ export default function SanteraCopilot({
           <section className="santera-copilot" role="dialog" aria-modal="true" aria-label="Santera Copilot" onMouseDown={event => event.stopPropagation()}>
             <header className="santera-copilot__header">
               <div>
-                <span>SANTERA COPILOT</span>
-                <strong>Ask your operating system</strong>
+                <span>SANTERA COPILOT · GROUNDED LOCAL AI</span>
+                <strong>Ask the loaded recalls, facilities, construction, and CRM signals.</strong>
               </div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close Copilot">×</button>
             </header>
@@ -93,7 +94,7 @@ export default function SanteraCopilot({
                 ref={inputRef}
                 value={query}
                 onChange={event => setQuery(event.target.value)}
-                placeholder="Who should I call today?"
+                placeholder="Who should I call today, and why?"
                 aria-label="Ask Santera"
               />
               <button type="submit">Analyze</button>
@@ -112,6 +113,9 @@ export default function SanteraCopilot({
                   <span>Grounded result</span>
                   <h3>{result.title}</h3>
                   <p>{result.summary}</p>
+                  <small>
+                    Ranked from {facilities.length.toLocaleString()} facilities, {recalls.length.toLocaleString()} recalls, and {projects.length.toLocaleString()} growth signals loaded in this session.
+                  </small>
                 </div>
 
                 <div className="santera-copilot__results">

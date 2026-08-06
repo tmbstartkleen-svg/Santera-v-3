@@ -1,20 +1,59 @@
-# Santera v0.2 — Free Food Facility Intelligence
+# Santera Enterprise
 
-Santera is a Cloudflare Pages application for contract-sanitation prospecting.
+Santera is being built as the operating system for food safety, sanitation execution, compliance, and sanitation-specific business development.
+
+The current primary implementation branch is `development`.
+
+Santera is designed for contract sanitation providers, food manufacturers, executives, regional managers, site managers, FSQA, operations, maintenance, customers, and auditors.
+
+## Commercial focus
+
+Santera should keep three business-development pillars visible in the product, data model, and documentation:
+
+- Sales growth by territory: CRM opportunities, contacts, follow-ups, route planning, pipeline value, weighted forecast, and account ownership by state or assigned region.
+- USDA/FDA recall intelligence: official-source recall and public-health-alert records sorted by importance and newest date, with filters for USDA, FDA, or both.
+- New construction and expansion: public-source discovery for new plants, expansions, openings, groundbreakings, startup windows, and high-value food-manufacturing projects that should be verified for outreach.
+
+Santera should still open as a full sanitation operating system first. Sales is a highlighted executive growth section, not a replacement for sanitation execution.
 
 ## Included
 
+- Executive Command Center and Mission Control
+- Daily food-news opening brief from public source-linked RSS search results
+- Facility 360 digital twin workspace
+- Sanitation Operating System for environmental monitoring, ATP, APC/micro data, SSOPs, MSS, pre-op, NR/CAPA, LOTO, verification, chemicals, equipment, workforce, audits, documents, and workflow foundations
+- Dashboard focus selector for daily food news, full OS, sanitation, sales, and USDA/FDA recall views
+- Sanitation-specific CRM with opportunity pipeline, outreach drafts, contacts, territory command, and revenue forecasting
+- Territory-separated sales and business development by state/region
+- GIS map for facilities, FDA recalls, USDA recalls, construction signals, favorites, route stops, nearby records, and territory filters
+- Integration Center for Microsoft 365, Outlook Mail, Outlook Calendar, Teams, SharePoint, OneDrive, Excel, Apple Calendar, PDF, and future providers
+- Calendar Command with free `.ics` export for Apple Calendar and Outlook
+- Data governance and license documentation
 - Live FDA food enforcement/recall proxy
 - Live USDA FSIS recall proxy
 - March 1, 2026 recall cutoff in the interface
 - Priority-first and newest-first sorting
-- Nationwide construction-intelligence discovery from public news RSS searches
+- Nationwide new-construction and expansion-intelligence discovery from public news RSS searches
 - New plant, expansion, groundbreaking, and opening signals
 - One-click conversion of recall or construction intelligence into a facility record
 - Shared facility, contact, and timeline-note database with Cloudflare D1
 - Device-storage fallback
 - Territory map and visit route optimizer
 - PWA support for iPhone and MacBook
+
+## Free-mode strategy
+
+Santera should remain usable without paid services during the current build phase:
+
+- React frontend
+- Cloudflare Pages and Functions
+- Cloudflare D1 / SQLite
+- Public FDA and USDA recall sources
+- Public food-news RSS discovery
+- Public construction and expansion discovery
+- Browser-local CRM drafts where server APIs are not connected yet
+- `.ics` calendar export for Apple Calendar and Outlook
+- Microsoft Graph adapters documented and UI-ready, but not requiring tenant connection to run locally
 
 ## Important construction-data note
 
@@ -23,6 +62,34 @@ The construction feed discovers public announcements nationwide through multiple
 ## Deploy
 
 See `DEPLOY-CLOUDFLARE.md`.
+
+## Build 17 migration
+
+Build 17 adds the territory CRM, business-development signals, calendar, sync-state, external-link, and data-usage policy tables.
+
+For a new database, run the full schema:
+
+```bash
+npx wrangler d1 execute santera-db --local --file=./schema.sql
+npx wrangler d1 execute santera-db --remote --file=./schema.sql
+```
+
+For an existing database already through Build 16, run:
+
+```bash
+npx wrangler d1 execute santera-db --local --file=./BUILD-17-MIGRATION.sql
+npx wrangler d1 execute santera-db --remote --file=./BUILD-17-MIGRATION.sql
+```
+
+## Test gates
+
+```bash
+cd frontend
+npm test
+npm run build
+```
+
+See `docs/PHASE_TEST_PLAN.md`.
 
 ## v0.3 automatic database ingestion
 
@@ -74,7 +141,7 @@ Unless otherwise licensed in writing by the copyright holder:
 - Third-party open-source components remain subject to their own licenses.
 
 Future recommendation:
-- Add a dedicated LICENSE file before any public release.
+- Have the dedicated `LICENSE` file reviewed by a qualified attorney before any public release.
 - Maintain a CONTRIBUTORS file documenting ownership of contributions.
 - Keep API keys, customer data, and credentials out of source control.
 - Add a NOTICE file if distributing enterprise builds.

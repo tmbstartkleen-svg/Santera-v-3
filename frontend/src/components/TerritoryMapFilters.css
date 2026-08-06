@@ -1,0 +1,62 @@
+.tm-toolbar--territory {
+  position: relative;
+}
+
+.tm-state-filter {
+  position: relative;
+}
+
+.tm-state-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 20;
+  width: min(420px, 86vw);
+  padding: 14px;
+  color: #e2e8f0;
+  background: #0b1220;
+  border: 1px solid rgba(148, 163, 184, .2);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .36);
+}
+
+.tm-state-menu__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.tm-state-menu__head button {
+  border: 0;
+  color: #d8b76a;
+  background: transparent;
+  font-weight: 900;
+}
+
+.tm-state-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+}
+
+.tm-state-grid label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px;
+  border: 1px solid rgba(148, 163, 184, .14);
+  background: rgba(148, 163, 184, .06);
+}
+
+.tm-selected-states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tm-selected-states button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

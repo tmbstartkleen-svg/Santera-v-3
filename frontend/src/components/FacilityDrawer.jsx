@@ -135,12 +135,34 @@ export default function FacilityDrawer({ facility, recalls = [], projects = [], 
     await loadWorkspace()
   }
 
+  function stageEquipmentAction() {
+    setTaskForm({ title: 'Build verified equipment sanitation register', priority: 'High', due_at: '' })
+    setTab('operations')
+    setMessage('Equipment registration is staged as a verified facility action. Save the action after confirming the asset data.')
+  }
+
+  function stageDocumentAction() {
+    setNoteBody('Controlled document upload requested. Verify storage connection, document owner, revision, and facility scope before attaching records.')
+    setTab('timeline')
+    setMessage('Document upload requires connected storage. A facility timeline note is staged so the request is captured without creating a fake file.')
+  }
+
+  function openSanitationProgram(title) {
+    if (/ssop|chemical/i.test(title)) {
+      setTab('documents')
+      setMessage(`${title} opened through controlled documents. Use verified document records before treating it as operational evidence.`)
+      return
+    }
+
+    setTab('operations')
+    setMessage(`${title} opened through facility actions. Create a verified task or visit record for operational follow-up.`)
+  }
+
   if (!facility) return null
 
   const openTasks = tasks.filter(task => task.status !== 'Completed')
   const overdue = openTasks.filter(task => task.due_at && new Date(task.due_at) < new Date())
   const facilityScore = Math.max(48, Math.min(98, 72 + Math.min(12, contacts.length * 3) + Math.min(8, relatedProjects.length * 2) - Math.min(18, overdue.length * 4)))
-  const sanitationScore = Math.max(62, facilityScore - relatedRecalls.length * 3)
 
   const mergedTimeline = [
     ...timeline,
@@ -149,11 +171,21 @@ export default function FacilityDrawer({ facility, recalls = [], projects = [], 
     ...relatedProjects.map(item => ({ id: `project-${item.id}`, event_type: 'growth', title: item.title || 'Growth signal', detail: item.description || '', event_at: item.date || item.project_date, actor: item.source || 'Public source' })),
   ].sort((a, b) => String(b.event_at || '').localeCompare(String(a.event_at || '')))
 
-  const equipment = [
-    ['EQ-001', 'Packaging conveyor', 'Line 1', 'High', 'SSOP linked', 'Inspection due'],
-    ['EQ-002', 'Slicer assembly', 'Raw Processing', 'Critical', 'SSOP linked', 'ATP failure'],
-    ['EQ-003', 'Spiral freezer fan guards', 'Freezer', 'Medium', 'SSOP linked', 'On schedule'],
-    ['EQ-004', 'Mixer discharge', 'Cook Room', 'High', 'SSOP linked', 'Verified'],
+  const readinessFacts = [
+    ['Verified contacts', contacts.length],
+    ['Open facility actions', openTasks.length],
+    ['Completed visits', visits.length],
+    ['Linked official recalls', relatedRecalls.length],
+    ['Linked growth signals', relatedProjects.length],
+  ]
+
+  const sanitationPrograms = [
+    ['SSOP Center', 'Open the controlled document path for verified SSOP records.', 'documents'],
+    ['Master Sanitation', 'Stage recurring sanitation actions from verified facility work.', 'operations'],
+    ['Pre-Op', 'Create pre-op verification follow-up once facility data is confirmed.', 'operations'],
+    ['Verification', 'Track ATP, environmental, audit, or inspection follow-up as verified tasks.', 'operations'],
+    ['Chemical Program', 'Open controlled documents for chemical list and safety records.', 'documents'],
+    ['NR + CAPA', 'Stage nonconformance and corrective-action follow-up without fake records.', 'operations'],
   ]
 
   return <div className="facility-workspace-overlay" onClick={onClose}>
@@ -166,21 +198,21 @@ export default function FacilityDrawer({ facility, recalls = [], projects = [], 
         </div>
         <div className="f360-actions">
           {mapLink && <a href={mapLink} target="_blank" rel="noreferrer">Open map</a>}
-          <button onClick={() => isInRoute ? onRemoveFromRoute?.(facility) : onAddToRoute?.(facility)}>{isInRoute ? 'Remove from route' : 'Add to route'}</button>
-          <button className="close" onClick={onClose} aria-label="Close">×</button>
+          <button type="button" onClick={() => isInRoute ? onRemoveFromRoute?.(facility) : onAddToRoute?.(facility)}>{isInRoute ? 'Remove from route' : 'Add to route'}</button>
+          <button className="close" type="button" onClick={onClose} aria-label="Close">×</button>
         </div>
       </header>
 
       <section className="f360-command">
         <div className="f360-score"><div style={{ '--score': `${facilityScore * 3.6}deg` }}><strong>{facilityScore}</strong></div><span>Facility health</span></div>
-        <Metric label="Sanitation score" value={sanitationScore} detail="Enterprise model" tone="success" />
+        <Metric label="Sanitation evidence" value={relatedRecalls.length} detail="Linked official recalls" tone={relatedRecalls.length ? 'warning' : 'success'} />
         <Metric label="Open actions" value={openTasks.length} detail={overdue.length ? `${overdue.length} overdue` : 'On track'} tone={overdue.length ? 'critical' : 'success'} />
         <Metric label="Known contacts" value={contacts.length} detail="Decision-makers" />
         <Metric label="Last visit" value={visits[0] ? formatDate(visits[0].started_at) : 'Never'} detail="Field engagement" />
         <Metric label="Risk signals" value={relatedRecalls.length + relatedProjects.length} detail="Recall + growth" tone={relatedRecalls.length ? 'warning' : ''} />
       </section>
 
-      <nav className="f360-tabs">{TABS.map(id => <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{label(id)}{id === 'contacts' && <b>{contacts.length}</b>}{id === 'timeline' && <b>{mergedTimeline.length}</b>}</button>)}</nav>
+      <nav className="f360-tabs" aria-label="Facility intelligence tabs">{TABS.map(id => <button key={id} type="button" aria-pressed={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{label(id)}{id === 'contacts' && <b>{contacts.length}</b>}{id === 'timeline' && <b>{mergedTimeline.length}</b>}</button>)}</nav>
       {message && <div className="f360-message">{message}</div>}
 
       <main className="f360-content">
@@ -188,8 +220,8 @@ export default function FacilityDrawer({ facility, recalls = [], projects = [], 
           <section className="f360-panel span-2"><div className="panel-heading"><div><p className="eyebrow">EXECUTIVE SUMMARY</p><h3>Plant operating profile</h3></div><Pill tone="success">Active record</Pill></div><div className="profile-grid">
             {[['Company', facility.parent || facility.company || 'Not recorded'], ['Facility type', facility.type || 'Food manufacturing'], ['Employees', facility.employees || 'Not recorded'], ['Production lines', facility.production_lines || facility.lines || 'Not recorded'], ['Regulatory', facility.regulatory || 'FDA / USDA status not recorded'], ['Certification', facility.certification || 'Not recorded'], ['Regional owner', 'Travis Blevins'], ['Priority', facility.priority || 'Medium']].map(([key, value]) => <div key={key}><span>{key}</span><strong>{value}</strong></div>)}
           </div></section>
-          <section className="f360-panel"><div className="panel-heading"><div><p className="eyebrow">NEXT BEST ACTION</p><h3>{overdue.length ? 'Resolve overdue facility actions' : contacts.length ? 'Schedule a sanitation assessment' : 'Identify plant decision-makers'}</h3></div></div><p>{overdue.length ? `${overdue.length} action item${overdue.length === 1 ? '' : 's'} require follow-up.` : contacts.length ? 'Use the existing relationship data to request a plant walkthrough and sanitation program review.' : 'Build a verified contact map for plant leadership, operations, FSQA, maintenance, and sanitation.'}</p><button className="primary" onClick={() => setTab(overdue.length ? 'operations' : 'contacts')}>Open action workspace</button></section>
-          <section className="f360-panel"><div className="panel-heading"><div><p className="eyebrow">FACILITY READINESS</p><h3>Program status</h3></div></div><div className="readiness-list">{[['SSOP coverage', 82], ['MSS completion', 94], ['Training compliance', 98], ['Audit readiness', 88], ['Chemical control', 91]].map(([name, value]) => <div key={name}><span>{name}<b>{value}%</b></span><i><em style={{ width: `${value}%` }} /></i></div>)}</div></section>
+          <section className="f360-panel"><div className="panel-heading"><div><p className="eyebrow">NEXT BEST ACTION</p><h3>{overdue.length ? 'Resolve overdue facility actions' : contacts.length ? 'Schedule a sanitation assessment' : 'Identify plant decision-makers'}</h3></div></div><p>{overdue.length ? `${overdue.length} action item${overdue.length === 1 ? '' : 's'} require follow-up.` : contacts.length ? 'Use the existing relationship data to request a plant walkthrough and sanitation program review.' : 'Build a verified contact map for plant leadership, operations, FSQA, maintenance, and sanitation.'}</p><button className="primary" type="button" onClick={() => setTab(overdue.length ? 'operations' : 'contacts')}>Open action workspace</button></section>
+          <section className="f360-panel"><div className="panel-heading"><div><p className="eyebrow">FACILITY READINESS</p><h3>Verified record status</h3></div></div><div className="profile-grid compact">{readinessFacts.map(([key, value]) => <div key={key}><span>{key}</span><strong>{value}</strong></div>)}</div></section>
           <section className="f360-panel span-2"><div className="panel-heading"><div><p className="eyebrow">FACILITY HIERARCHY</p><h3>Production and sanitation structure</h3></div></div><div className="hierarchy"><div><strong>{facilityName}</strong><span>Facility</span></div><i>›</i><div><strong>Production</strong><span>Department</span></div><i>›</i><div><strong>Line 1–3</strong><span>Production lines</span></div><i>›</i><div><strong>Zones 1–4</strong><span>Sanitation zones</span></div><i>›</i><div><strong>Equipment</strong><span>Assets</span></div></div></section>
         </div>}
 
@@ -199,16 +231,16 @@ export default function FacilityDrawer({ facility, recalls = [], projects = [], 
         </div>}
 
         {tab === 'operations' && <div className="f360-grid two-column">
-          <section className="f360-panel"><div className="panel-heading"><div><p className="eyebrow">ACTION CONTROL</p><h3>Facility tasks</h3></div><Pill tone={overdue.length ? 'critical' : 'success'}>{overdue.length} overdue</Pill></div>{tasks.length ? <div className="task-list">{tasks.map(task => <article key={task.id}><button onClick={() => toggleTask(task)} className={task.status === 'Completed' ? 'done' : ''}>{task.status === 'Completed' ? '✓' : ''}</button><div><strong>{task.title}</strong><span>{task.owner || 'Travis Blevins'} · {formatDate(task.due_at)}</span></div><Pill tone={task.priority || 'Medium'}>{task.priority || 'Medium'}</Pill></article>)}</div> : <Empty>No facility tasks are recorded.</Empty>}</section>
+          <section className="f360-panel"><div className="panel-heading"><div><p className="eyebrow">ACTION CONTROL</p><h3>Facility tasks</h3></div><Pill tone={overdue.length ? 'critical' : 'success'}>{overdue.length} overdue</Pill></div>{tasks.length ? <div className="task-list">{tasks.map(task => <article key={task.id}><button type="button" onClick={() => toggleTask(task)} className={task.status === 'Completed' ? 'done' : ''}>{task.status === 'Completed' ? '✓' : ''}</button><div><strong>{task.title}</strong><span>{task.owner || 'Travis Blevins'} · {formatDate(task.due_at)}</span></div><Pill tone={task.priority || 'Medium'}>{task.priority || 'Medium'}</Pill></article>)}</div> : <Empty>No facility tasks are recorded.</Empty>}</section>
           <section className="f360-panel"><div className="panel-heading"><div><p className="eyebrow">CREATE ACTION</p><h3>Assign facility follow-up</h3></div></div><form className="f360-form" onSubmit={addTask}><input required placeholder="Action title" value={taskForm.title} onChange={e => setTaskForm({ ...taskForm, title: e.target.value })} /><select value={taskForm.priority} onChange={e => setTaskForm({ ...taskForm, priority: e.target.value })}>{['Critical', 'High', 'Medium', 'Low'].map(value => <option key={value}>{value}</option>)}</select><input type="datetime-local" value={taskForm.due_at} onChange={e => setTaskForm({ ...taskForm, due_at: e.target.value })} /><div className="owner-field"><span>Owner</span><strong>Travis Blevins</strong></div><button className="primary" disabled={busy}>Create action</button></form></section>
           <section className="f360-panel span-2"><div className="panel-heading"><div><p className="eyebrow">VISIT HISTORY</p><h3>Plant engagement</h3></div></div>{visits.length ? <div className="timeline-list">{visits.map(visit => <article key={visit.id}><i /><div><strong>{visit.visit_type || 'Site visit'}</strong><span>{formatDate(visit.started_at)} · Travis Blevins</span><p>{visit.summary || visit.outcome || 'No summary recorded.'}</p></div></article>)}</div> : <Empty>No plant visits have been recorded.</Empty>}</section>
         </div>}
 
-        {tab === 'equipment' && <section className="f360-panel"><div className="panel-heading"><div><p className="eyebrow">HYGIENIC DESIGN + ASSET RISK</p><h3>Equipment sanitation register</h3></div><button className="primary">Add equipment</button></div><div className="f360-table-wrap"><table><thead><tr><th>ID</th><th>Equipment</th><th>Area</th><th>Risk</th><th>Procedure</th><th>Status</th></tr></thead><tbody>{equipment.map(row => <tr key={row[0]}>{row.map((cell, index) => <td key={index}>{index === 3 ? <Pill tone={cell}>{cell}</Pill> : index === 5 ? <Pill tone={cell === 'ATP failure' ? 'critical' : cell === 'Inspection due' ? 'warning' : 'success'}>{cell}</Pill> : cell}</td>)}</tr>)}</tbody></table></div></section>}
+        {tab === 'equipment' && <section className="f360-panel"><div className="panel-heading"><div><p className="eyebrow">HYGIENIC DESIGN + ASSET RISK</p><h3>Equipment sanitation register</h3></div><button className="primary" type="button" onClick={stageEquipmentAction}>Add equipment</button></div><Empty>No verified equipment records are connected for this facility yet. Stage an equipment register action, then add assets only after the facility data is confirmed.</Empty></section>}
 
-        {tab === 'sanitation' && <div className="f360-grid sanitation-grid">{[['SSOP Center', '27 procedures', '82% equipment coverage', 'Approved'], ['Master Sanitation', '184 recurring tasks', '94% on-time completion', 'Active'], ['Pre-Op', '3 lines pending', '87% released', 'Attention'], ['Verification', '96.2% ATP pass rate', '2 failures tonight', 'Attention'], ['Chemical Program', '14 approved chemicals', '91% control score', 'Controlled'], ['NR + CAPA', '12 open records', '3 critical', 'Critical']].map(([title, value, detail, status]) => <article className="f360-panel program-card" key={title}><div><p className="eyebrow">SANITATION PROGRAM</p><h3>{title}</h3></div><strong>{value}</strong><span>{detail}</span><Pill tone={status === 'Critical' ? 'critical' : status === 'Attention' ? 'warning' : 'success'}>{status}</Pill></article>)}</div>}
+        {tab === 'sanitation' && <div className="f360-grid sanitation-grid">{sanitationPrograms.map(([title, detail]) => <button className="f360-panel program-card" type="button" key={title} onClick={() => openSanitationProgram(title)}><div><p className="eyebrow">SANITATION PROGRAM</p><h3>{title}</h3></div><strong>Open workspace</strong><span>{detail}</span><Pill tone="warning">Needs verified data</Pill></button>)}</div>}
 
-        {tab === 'documents' && <div className="f360-grid two-column"><section className="f360-panel span-2"><div className="panel-heading"><div><p className="eyebrow">CONTROLLED RECORDS</p><h3>Facility document library</h3></div><button className="primary">Upload document</button></div><div className="document-grid">{[['Plant Master Sanitation Program', 'Program', 'Rev 12', 'Effective'], ['Raw Processing SSOP', 'SSOP', 'Rev 7', 'Effective'], ['Chemical Emergency Response', 'Safety', 'Rev 5', 'Effective'], ['Customer Pre-Op Standard', 'Customer', 'Rev 3', 'Review due'], ['Facility Hygienic Design Assessment', 'Assessment', 'Rev 1', 'Draft'], ['2026 Internal Audit', 'Audit', 'Final', 'Closed']].map(row => <article key={row[0]}><div className="doc-icon">PDF</div><div><strong>{row[0]}</strong><span>{row[1]} · {row[2]}</span></div><Pill tone={row[3] === 'Effective' || row[3] === 'Closed' ? 'success' : row[3] === 'Review due' ? 'warning' : ''}>{row[3]}</Pill></article>)}</div></section></div>}
+        {tab === 'documents' && <div className="f360-grid two-column"><section className="f360-panel span-2"><div className="panel-heading"><div><p className="eyebrow">CONTROLLED RECORDS</p><h3>Facility document library</h3></div><button className="primary" type="button" onClick={stageDocumentAction}>Upload document</button></div><Empty>No controlled documents are connected for this facility yet. Upload is routed into the timeline until SharePoint, OneDrive, or another verified storage source is connected.</Empty></section></div>}
 
         {tab === 'timeline' && <div className="f360-grid two-column"><section className="f360-panel"><div className="panel-heading"><div><p className="eyebrow">UNIFIED HISTORY</p><h3>Facility timeline</h3></div></div>{mergedTimeline.length ? <div className="timeline-list">{mergedTimeline.map(event => <article key={event.id}><i className={event.event_type || ''} /><div><strong>{event.title || label(event.event_type || 'activity')}</strong><span>{formatDate(event.event_at)} · {event.actor || 'Santera'}</span><p>{event.detail || 'No additional detail.'}</p></div></article>)}</div> : <Empty>No timeline activity has been recorded.</Empty>}</section><section className="f360-panel"><div className="panel-heading"><div><p className="eyebrow">ADD CONTEXT</p><h3>Facility note</h3></div></div><form className="f360-form" onSubmit={addNote}><textarea required placeholder="Record a plant update, sanitation observation, customer conversation, or follow-up…" value={noteBody} onChange={e => setNoteBody(e.target.value)} /><div className="owner-field"><span>Author</span><strong>Travis Blevins</strong></div><button className="primary" disabled={busy}>Add to timeline</button></form></section></div>}
 

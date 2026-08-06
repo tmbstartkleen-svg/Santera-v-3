@@ -1,0 +1,40 @@
+Santera Proprietary License
+
+Copyright (c) Travis Blevins. All rights reserved.
+
+This repository, including source code, documentation, designs, workflows, data
+models, business logic, scoring methods, templates, reports, and compiled
+artifacts, is proprietary to Travis Blevins unless a separate written agreement
+states otherwise.
+
+No license is granted to use, copy, modify, publish, distribute, sublicense,
+resell, commercialize, host, train on, or create derivative products from this
+repository or its proprietary data, except with prior written permission from
+Travis Blevins.
+
+The following are specifically restricted:
+
+- CRM pipeline data, opportunity scores, territory strategies, prospect lists,
+  outreach templates, customer relationship records, and business-development
+  workflows.
+- Facility intelligence, facility timelines, sanitation program records,
+  controlled-document structures, audit workflows, and operational playbooks.
+- Santera user interface designs, executive dashboard layouts, product
+  architecture, and implementation patterns unique to this project.
+- Aggregated or enriched data produced by Santera from public recall,
+  construction, facility, CRM, calendar, route, or integration records.
+
+Public-source records, open-source packages, government recall records, and
+third-party materials remain subject to their original licenses, terms, and
+public-use rules. This license does not claim ownership of those original
+external sources. It does restrict unauthorized use of Santera's collected,
+curated, enriched, scored, combined, or exported datasets and software.
+
+Third-party dependencies included by package managers remain licensed by their
+respective authors. Their inclusion does not grant any rights to Santera's
+proprietary code, documentation, business logic, or data.
+
+Permission requests must be made in writing to the copyright holder.
+
+This license is not legal advice. Have a qualified attorney review it before a
+public release, customer contract, or commercial distribution.

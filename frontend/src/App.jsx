@@ -8,8 +8,18 @@ import RoutePlanner from './components/RoutePlanner'
 import GeocodingPanel from './components/GeocodingPanel'
 import CollaborationPage from './components/CollaborationPage'
 import AutomationPage from './components/AutomationPage'
-import { Button, ThemeToggle } from './components/ui'
 import ProductivityCenter from './components/ProductivityCenter'
+import CRMPage from './components/CRMPage'
+import CalendarCenterPage from './components/CalendarCenterPage'
+import DataGovernancePage from './components/DataGovernancePage'
+import ExecutiveCommandCenterPage from './components/ExecutiveCommandCenterPage'
+import ExpansionIntelligencePage from './components/ExpansionIntelligencePage'
+import IntegrationCenterPage from './components/IntegrationCenterPage'
+import IndustryIntelligencePage from './components/IndustryIntelligencePage'
+import MissionControl from './components/MissionControl'
+import SanteraCopilot from './components/SanteraCopilot'
+import TerritoryMap from './components/TerritoryMap'
+import './ExecutivePlatform.css'
 
 const priorityRank = {
   Critical: 4,
@@ -33,46 +43,111 @@ function formatDate(value) {
   })
 }
 
+function dateValue(value) {
+  const text = String(value || '')
+  const match = text.match(/(20\d{2})[-/]?(\d{2})[-/]?(\d{2})/)
+
+  if (match) {
+    return new Date(`${match[1]}-${match[2]}-${match[3]}T12:00:00`).getTime()
+  }
+
+  const parsed = new Date(text).getTime()
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+function cleanDisplayText(value, fallback = '') {
+  const cleaned = String(value || fallback || '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/^\[+|\]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  return cleaned || fallback
+}
+
+function usableUrl(value) {
+  const url = String(value || '').trim()
+  return url && url !== '#' ? url : ''
+}
+
 function normalizeRecall(row) {
   return {
     id: row.id,
     source: row.source || 'FDA',
     firm:
-      row.firm_name ||
-      row.facility_name ||
-      row.company ||
-      'Unknown facility',
-    city: row.city || '',
-    state: row.state || '',
+      cleanDisplayText(
+        row.firm_name ||
+          row.facility_name ||
+          row.company,
+        'Unknown facility'
+      ),
+    city: cleanDisplayText(row.city),
+    state: cleanDisplayText(row.state),
     date:
       row.report_date ||
       row.published_date ||
+      row.recall_initiation_date ||
       row.date ||
       '',
-    classification: row.classification || 'Unclassified',
-    product: row.product || row.title || 'Food product',
-    reason: row.reason || row.description || '',
+    classification: cleanDisplayText(row.classification, 'Unclassified'),
+    product: cleanDisplayText(row.product || row.title, 'Food product'),
+    reason: cleanDisplayText(row.reason || row.description),
     score: Number(row.score || 50),
     priority: row.priority || 'Medium',
-    url: row.source_url || '#',
+    url: usableUrl(row.source_url || row.url),
+    officialSource: cleanDisplayText(row.official_source || row.source_mode || row.source, 'Official source'),
   }
 }
 
 function normalizeProject(row) {
   return {
     id: row.id,
-    title: row.title || 'Construction project',
-    description: row.description || '',
+    title: cleanDisplayText(row.title, 'Construction project'),
+    description: cleanDisplayText(row.description),
     date: row.project_date || row.date || '',
-    stage: row.stage || 'Project Intelligence',
-    source: row.source_name || row.source || 'Public source',
+    stage: cleanDisplayText(row.stage, 'Project Intelligence'),
+    source: cleanDisplayText(row.source_name || row.source, 'Public source'),
     score: Number(row.score || 50),
     priority: row.priority || 'Medium',
-    url: row.source_url || row.link || '#',
+    url: usableUrl(row.source_url || row.link),
   }
 }
 
-function sortPriority(items) {
+function normalizeNews(row) {
+  return {
+    id: row.id,
+    title: cleanDisplayText(row.title, 'Food industry news'),
+    description: cleanDisplayText(row.description),
+    date: row.date || row.published_at || '',
+    category: cleanDisplayText(row.category, 'Food Industry'),
+    source: cleanDisplayText(row.source || row.source_name, 'Public news source'),
+    score: Number(row.score || 50),
+    url: usableUrl(row.url || row.link || row.source_url),
+  }
+}
+
+function sortNewest(items) {
+  return [...items].sort((a, b) => {
+    const dateDifference =
+      dateValue(b.date) - dateValue(a.date)
+
+    if (dateDifference) return dateDifference
+
+    const priorityDifference =
+      (priorityRank[b.priority] || 0) -
+      (priorityRank[a.priority] || 0)
+
+    if (priorityDifference) return priorityDifference
+
+    return Number(b.score || 0) - Number(a.score || 0)
+  })
+}
+
+function sortImportance(items) {
   return [...items].sort((a, b) => {
     const priorityDifference =
       (priorityRank[b.priority] || 0) -
@@ -85,11 +160,25 @@ function sortPriority(items) {
 
     if (scoreDifference) return scoreDifference
 
-    return String(b.date || '').localeCompare(String(a.date || ''))
+    return dateValue(b.date) - dateValue(a.date)
   })
 }
 
-function groupRecallFacilities(items) {
+function withinDateWindow(item, windowDays) {
+  if (windowDays === 'all') return true
+
+  const itemDate = dateValue(item.date)
+  if (!itemDate) return false
+
+  const days = Number(windowDays)
+  const cutoff = new Date()
+  cutoff.setHours(0, 0, 0, 0)
+  cutoff.setDate(cutoff.getDate() - days)
+
+  return itemDate >= cutoff.getTime()
+}
+
+function groupRecallFacilities(items, sorter = sortNewest) {
   const grouped = new Map()
 
   for (const item of items) {
@@ -108,7 +197,7 @@ function groupRecallFacilities(items) {
       continue
     }
 
-    const strongest = sortPriority([current, item])[0]
+    const strongest = sorter([current, item])[0]
 
     grouped.set(key, {
       ...strongest,
@@ -117,7 +206,7 @@ function groupRecallFacilities(items) {
     })
   }
 
-  return sortPriority([...grouped.values()])
+  return sorter([...grouped.values()])
 }
 
 function PriorityBadge({ priority, score }) {
@@ -128,215 +217,25 @@ function PriorityBadge({ priority, score }) {
   )
 }
 
-function Sidebar({ view, setView }) {
-  const navigation = [
-    ['dashboard', 'Overview'],
-    ['recalls', 'Recall Intelligence'],
-    ['construction', 'Construction'],
-    ['facilities', 'Facilities'],
-    ['map', 'Facility Map'],
-    ['route', 'Route Planner'],
-    ['collaboration', 'Team & Admin'],
-    ['automation', 'Automation & AI'],
-  ]
-
-  return (
-    <aside className="sidebar">
-      <div className="brand">
-        <div className="brand-mark">S</div>
-
-        <div>
-          <strong>Santera</strong>
-          <small>Facility Intelligence</small>
-        </div>
-      </div>
-
-      <nav>
-        {navigation.map(([id, label]) => (
-          <button
-            key={id}
-            className={view === id ? 'nav active' : 'nav'}
-            onClick={() => setView(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-
-      <div className="database-status">
-        <span className="status-dot" />
-        Cloudflare D1 connected
-      </div>
-    </aside>
-  )
-}
-
-function Dashboard({ recalls, projects, facilities }) {
-  const groupedRecalls = useMemo(
-    () => groupRecallFacilities(recalls),
-    [recalls]
-  )
-
-  const topOpportunities = useMemo(() => {
-    return sortPriority([
-      ...groupedRecalls.map(item => ({
-        ...item,
-        type: 'recall',
-        displayName: item.firm,
-      })),
-      ...projects.map(item => ({
-        ...item,
-        type: 'project',
-        displayName: item.title,
-      })),
-    ]).slice(0, 8)
-  }, [groupedRecalls, projects])
-
-  return (
-    <>
-      <section className="hero">
-        <div>
-          <p className="eyebrow">SANTERA PRIORITY ENGINE</p>
-
-          <h2>
-            The strongest food-processing sanitation opportunities,
-            ranked automatically.
-          </h2>
-
-          <p className="hero-copy">
-            Live FDA and USDA recall intelligence, nationwide
-            construction signals, facility records, and sales
-            prioritization.
-          </p>
-        </div>
-
-        <div className="score-ring">
-          <strong>{topOpportunities[0]?.score || '--'}</strong>
-          <span>Top priority</span>
-        </div>
-      </section>
-
-      <section className="metrics">
-        <article>
-          <span>Recall records</span>
-          <strong>{recalls.length}</strong>
-          <small>Since March 1, 2026</small>
-        </article>
-
-        <article>
-          <span>Unique recall prospects</span>
-          <strong>{groupedRecalls.length}</strong>
-          <small>Companies grouped once</small>
-        </article>
-
-        <article>
-          <span>Construction leads</span>
-          <strong>{projects.length}</strong>
-          <small>Nationwide public sources</small>
-        </article>
-
-        <article>
-          <span>Facility records</span>
-          <strong>{facilities.length}</strong>
-          <small>Shared D1 database</small>
-        </article>
-      </section>
-
-      <section className="dashboard-grid">
-        <article className="panel">
-          <div className="panel-heading">
-            <div>
-              <p className="eyebrow">LATEST + PRIORITY</p>
-              <h3>Top opportunities</h3>
-            </div>
-          </div>
-
-          <div className="opportunity-list">
-            {topOpportunities.map(item => (
-              <div
-                className="opportunity-row"
-                key={`${item.type}-${item.id}`}
-              >
-                <div>
-                  <strong>{item.displayName}</strong>
-
-                  <small>
-                    {formatDate(item.date)} ·{' '}
-                    {item.type === 'recall'
-                      ? item.source
-                      : item.stage}
-                  </small>
-
-                  {item.type === 'recall' &&
-                    item.recallCount > 1 && (
-                      <small className="grouped-label">
-                        {item.recallCount} recall records grouped
-                      </small>
-                    )}
-                </div>
-
-                <PriorityBadge
-                  priority={item.priority}
-                  score={item.score}
-                />
-              </div>
-            ))}
-          </div>
-        </article>
-
-        <article className="panel">
-          <div className="panel-heading">
-            <div>
-              <p className="eyebrow">CONSTRUCTION PIPELINE</p>
-              <h3>Newest project signals</h3>
-            </div>
-          </div>
-
-          <div className="opportunity-list">
-            {sortPriority(projects)
-              .slice(0, 7)
-              .map(project => (
-                <a
-                  className="opportunity-row link-row"
-                  key={project.id}
-                  href={project.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <div>
-                    <strong>{project.title}</strong>
-
-                    <small>
-                      {formatDate(project.date)} · {project.stage}
-                    </small>
-                  </div>
-
-                  <PriorityBadge
-                    priority={project.priority}
-                    score={project.score}
-                  />
-                </a>
-              ))}
-          </div>
-        </article>
-      </section>
-    </>
-  )
-}
-
 function RecallPage({ recalls, search }) {
-  const [source, setSource] = useState('all')
+  const [source, setSource] = useState('both')
   const [priority, setPriority] = useState('all')
   const [viewMode, setViewMode] = useState('facilities')
+  const [dateWindow, setDateWindow] = useState('all')
+  const [sortMode, setSortMode] = useState('importance')
 
   const filteredRecords = useMemo(() => {
-    return sortPriority(
+    const sorter = sortMode === 'recent' ? sortNewest : sortImportance
+
+    return sorter(
       recalls.filter(item => {
         const sourceMatch =
-          source === 'all' || item.source === source
+          source === 'both' || item.source === source
 
         const priorityMatch =
           priority === 'all' || item.priority === priority
+
+        const dateMatch = withinDateWindow(item, dateWindow)
 
         const searchMatch =
           !search ||
@@ -344,54 +243,186 @@ function RecallPage({ recalls, search }) {
             .toLowerCase()
             .includes(search.toLowerCase())
 
-        return sourceMatch && priorityMatch && searchMatch
+        return sourceMatch && priorityMatch && dateMatch && searchMatch
       })
     )
-  }, [recalls, source, priority, search])
+  }, [dateWindow, priority, recalls, search, sortMode, source])
 
   const groupedFacilities = useMemo(() => {
-    return groupRecallFacilities(filteredRecords)
-  }, [filteredRecords])
+    return groupRecallFacilities(
+      filteredRecords,
+      sortMode === 'recent' ? sortNewest : sortImportance
+    )
+  }, [filteredRecords, sortMode])
 
   const displayedItems =
     viewMode === 'facilities'
       ? groupedFacilities
       : filteredRecords
 
+  const sourceCounts = useMemo(() => {
+    return recalls.reduce(
+      (totals, item) => ({
+        ...totals,
+        [item.source]: (totals[item.source] || 0) + 1,
+      }),
+      {}
+    )
+  }, [recalls])
+
+  const recordsForPriorityCounts = useMemo(() => {
+    return recalls.filter(item => {
+      const sourceMatch =
+        source === 'both' || item.source === source
+
+      const dateMatch = withinDateWindow(item, dateWindow)
+
+      const searchMatch =
+        !search ||
+        JSON.stringify(item)
+          .toLowerCase()
+          .includes(search.toLowerCase())
+
+      return sourceMatch && dateMatch && searchMatch
+    })
+  }, [dateWindow, recalls, search, source])
+
+  const priorityCounts = useMemo(() => {
+    return recordsForPriorityCounts.reduce(
+      (totals, item) => ({
+        ...totals,
+        [item.priority]: (totals[item.priority] || 0) + 1,
+      }),
+      {}
+    )
+  }, [recordsForPriorityCounts])
+
+  const newestRecord = sortNewest(filteredRecords)[0]
+
   return (
     <>
-      <div className="toolbar">
-        <select
-          value={source}
-          onChange={event => setSource(event.target.value)}
-        >
-          <option value="all">All sources</option>
-          <option value="FDA">FDA</option>
-          <option value="USDA">USDA</option>
-        </select>
+      <section className="recall-command">
+        <div className="recall-command__heading">
+          <div>
+            <p className="eyebrow">OFFICIAL RECALL COMMAND</p>
+            <h2>FDA and USDA recalls ranked by importance and date.</h2>
+          </div>
+          <div className="recall-command__summary">
+            <span>Loaded records</span>
+            <strong>{filteredRecords.length.toLocaleString()}</strong>
+            <small>{newestRecord ? `Newest: ${formatDate(newestRecord.date)}` : 'No matching records'}</small>
+          </div>
+        </div>
 
-        <select
-          value={priority}
-          onChange={event => setPriority(event.target.value)}
-        >
-          <option value="all">All priorities</option>
-          <option>Critical</option>
-          <option>High</option>
-          <option>Medium</option>
-          <option>Low</option>
-        </select>
+        <div className="recall-filter-grid">
+          <div className="recall-filter-group">
+            <span>Source</span>
+            <div className="recall-segment">
+              {[
+                ['both', `Both (${recalls.length.toLocaleString()})`],
+                ['FDA', `FDA (${sourceCounts.FDA || 0})`],
+                ['USDA', `USDA (${sourceCounts.USDA || 0})`],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={source === id ? 'is-active' : ''}
+                  onClick={() => setSource(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-        <select
-          value={viewMode}
-          onChange={event => setViewMode(event.target.value)}
-        >
-          <option value="facilities">Group by facility</option>
-          <option value="records">Show every recall record</option>
-        </select>
-      </div>
+          <div className="recall-filter-group">
+            <span>Date window</span>
+            <div className="recall-segment">
+              {[
+                ['30', '30 days'],
+                ['90', '90 days'],
+                ['180', '180 days'],
+                ['365', '1 year'],
+                ['all', 'All dates'],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={dateWindow === id ? 'is-active' : ''}
+                  onClick={() => setDateWindow(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-      <section className="card-grid">
-        {displayedItems.map(item => (
+          <div className="recall-filter-group">
+            <span>Sort</span>
+            <div className="recall-segment">
+              {[
+                ['importance', 'Importance'],
+                ['recent', 'Most recent'],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={sortMode === id ? 'is-active' : ''}
+                  onClick={() => setSortMode(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="recall-filter-group">
+            <span>View</span>
+            <div className="recall-segment">
+              {[
+                ['facilities', 'Facilities'],
+                ['records', 'Every record'],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={viewMode === id ? 'is-active' : ''}
+                  onClick={() => setViewMode(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="recall-priority-row">
+          {[
+            ['all', `All priorities (${recordsForPriorityCounts.length})`],
+            ['Critical', `Critical (${priorityCounts.Critical || 0})`],
+            ['High', `High (${priorityCounts.High || 0})`],
+            ['Medium', `Medium (${priorityCounts.Medium || 0})`],
+            ['Low', `Low (${priorityCounts.Low || 0})`],
+          ].map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={priority === id ? 'is-active' : ''}
+              onClick={() => setPriority(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {displayedItems.length === 0 ? (
+        <div className="empty-panel">
+          No recall records are loaded yet. Use Sync Data to pull current FDA/openFDA and USDA FSIS records from their official sources.
+        </div>
+      ) : (
+        <section className="card-grid">
+          {displayedItems.map(item => (
           <article
             className="intelligence-card"
             key={
@@ -433,69 +464,28 @@ function RecallPage({ recalls, search }) {
                   .join(', ')}
               </span>
 
-              <span>{formatDate(item.date)}</span>
+              <span>{formatDate(item.date)} · {sortMode === 'recent' ? 'recent sort' : 'importance sort'}</span>
             </div>
 
-            <a
-              className="secondary-button"
-              href={item.url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Latest official source
-            </a>
+            {item.url ? (
+              <a
+                className="secondary-button"
+                href={item.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open official source
+              </a>
+            ) : (
+              <button className="secondary-button is-disabled" type="button" disabled>
+                Official source pending
+              </button>
+            )}
           </article>
-        ))}
-      </section>
+          ))}
+        </section>
+      )}
     </>
-  )
-}
-
-function ConstructionPage({ projects, search }) {
-  const filtered = useMemo(() => {
-    return sortPriority(
-      projects.filter(item =>
-        !search
-          ? true
-          : JSON.stringify(item)
-              .toLowerCase()
-              .includes(search.toLowerCase())
-      )
-    )
-  }, [projects, search])
-
-  return (
-    <section className="card-grid">
-      {filtered.map(item => (
-        <article className="intelligence-card" key={item.id}>
-          <div className="card-header">
-            <span className="source-chip">{item.stage}</span>
-
-            <PriorityBadge
-              priority={item.priority}
-              score={item.score}
-            />
-          </div>
-
-          <h3>{item.title}</h3>
-          <p>{item.description}</p>
-
-          <div className="card-footer">
-            <span>{item.source}</span>
-            <span>{formatDate(item.date)}</span>
-          </div>
-
-          <a
-            className="secondary-button"
-            href={item.url}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Open source
-          </a>
-        </article>
-      ))}
-    </section>
   )
 }
 
@@ -509,8 +499,14 @@ function FacilitiesPage({ facilities, search, onSelectFacility }) {
   )
 
   return (
-    <section className="card-grid">
-      {filtered.map(item => (
+    <>
+      {filtered.length === 0 ? (
+        <div className="empty-panel">
+          No facility records are loaded yet. Run the official intelligence sync, then geocode imported facilities to place them on the map.
+        </div>
+      ) : (
+        <section className="card-grid">
+          {filtered.map(item => (
         <article
           className="intelligence-card"
           key={item.id}
@@ -548,8 +544,37 @@ function FacilitiesPage({ facilities, search, onSelectFacility }) {
             <span>{item.phone || 'No plant phone'}</span>
           </div>
         </article>
+          ))}
+        </section>
+      )}
+    </>
+  )
+}
+
+function FloatingActionRail({ onNavigate, onSync, syncing }) {
+  const actions = [
+    ['sync', syncing ? 'Syncing' : 'Sync', onSync],
+    ['recalls', 'Recalls', () => onNavigate('recalls')],
+    ['map', 'Map', () => onNavigate('map')],
+    ['crm', 'CRM', () => onNavigate('crm')],
+    ['industry', 'Industry', () => onNavigate('industry')],
+  ]
+
+  return (
+    <div className="floating-action-rail" aria-label="Primary quick actions">
+      {actions.map(([id, label, handler]) => (
+        <button
+          key={id}
+          type="button"
+          onClick={handler}
+          disabled={id === 'sync' && syncing}
+          title={id === 'sync' ? 'Pull live FDA, USDA, construction, and facility intelligence' : `Open ${label}`}
+        >
+          <span>{label.slice(0, 1)}</span>
+          <em>{label}</em>
+        </button>
       ))}
-    </section>
+    </div>
   )
 }
 
@@ -559,12 +584,16 @@ export default function App() {
   const [recalls, setRecalls] = useState([])
   const [projects, setProjects] = useState([])
   const [facilities, setFacilities] = useState([])
+  const [foodNews, setFoodNews] = useState([])
   const [routeFacilities, setRouteFacilities] = useState([])
+  const [sourceStatus, setSourceStatus] = useState({})
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
+  const [syncStatus, setSyncStatus] = useState('')
   const [error, setError] = useState('')
   const [selectedFacility, setSelectedFacility] = useState(null)
   const [productivityOpen, setProductivityOpen] = useState(false)
+  const [sosInitialModule, setSosInitialModule] = useState('command')
 
   function addRouteFacility(facility) {
     if (!facility) return
@@ -593,6 +622,12 @@ export default function App() {
     setRouteFacilities([])
   }
 
+  function openSanitationModule(module = 'command') {
+    setSosInitialModule(module)
+    setView('automation')
+    setSearch('')
+  }
+
   async function fetchJSON(url) {
     const response = await fetch(url)
 
@@ -603,30 +638,154 @@ export default function App() {
     return response.json()
   }
 
-  async function loadData() {
+  async function fetchJSONOptional(url, fallback) {
+    try {
+      return await fetchJSON(url)
+    } catch (requestError) {
+      return {
+        ...fallback,
+        mode: 'unavailable',
+        source_mode: fallback.source_mode || 'Source unavailable',
+        error: requestError.message,
+        errors: [requestError.message],
+      }
+    }
+  }
+
+  async function fetchCoreData() {
+    const [recallData, projectData, facilityData, newsData] =
+      await Promise.all([
+        fetchJSONOptional('/api/recalls', {
+          results: [],
+          source_mode: 'FDA/openFDA and USDA FSIS',
+        }),
+        fetchJSONOptional('/api/projects', {
+          results: [],
+          source_mode: 'Public construction feeds',
+        }),
+        fetchJSONOptional('/api/facilities', {
+          facilities: [],
+          source_mode: 'Cloudflare D1',
+        }),
+        fetchJSONOptional('/api/news?hours=24&limit=80', {
+          results: [],
+          source_mode: 'Public food news RSS',
+        }),
+      ])
+
+    return {
+      recalls: (recallData.results || []).map(normalizeRecall),
+      projects: (projectData.results || []).map(normalizeProject),
+      facilities: facilityData.facilities || [],
+      foodNews: (newsData.results || []).map(normalizeNews),
+      sources: {
+        recalls: {
+          mode: recallData.mode || 'unknown',
+          sourceMode: recallData.source_mode || 'Unknown recall source',
+          errors: recallData.errors || [],
+        },
+        projects: {
+          mode: projectData.mode || 'unknown',
+          sourceMode: projectData.source_mode || 'Unknown project source',
+          errors: projectData.errors || [],
+        },
+        facilities: {
+          mode: facilityData.mode || 'unknown',
+          sourceMode: facilityData.source_mode || 'Cloudflare D1',
+          errors: facilityData.errors || (facilityData.error ? [facilityData.error] : []),
+        },
+        news: {
+          mode: newsData.mode || 'unknown',
+          sourceMode: newsData.source_mode || 'Public food news RSS',
+          errors: newsData.errors || (newsData.error ? [newsData.error] : []),
+        },
+        loadedAt: new Date().toISOString(),
+      },
+    }
+  }
+
+  function applyCoreData(data) {
+    setRecalls(data.recalls)
+    setProjects(data.projects)
+    setFacilities(data.facilities)
+    setFoodNews(data.foodNews || [])
+    setSourceStatus(data.sources || {})
+  }
+
+  function dataCount(data) {
+    return data.recalls.length + data.projects.length + data.facilities.length
+  }
+
+  function describeLoadedData(data) {
+    return [
+      `${data.recalls.length.toLocaleString()} recalls`,
+      `${data.projects.length.toLocaleString()} construction signals`,
+      `${data.facilities.length.toLocaleString()} facilities`,
+      `${(data.foodNews || []).length.toLocaleString()} food news items`,
+    ].join(' · ')
+  }
+
+  function describeSyncResult(result, data) {
+    if (result?.skipped) {
+      return `Recent sync already completed. Loaded ${describeLoadedData(data)}.`
+    }
+
+    const imported = [
+      `${Number(result?.fda_records || 0).toLocaleString()} FDA`,
+      `${Number(result?.usda_records || 0).toLocaleString()} USDA`,
+      `${Number(result?.construction_records || 0).toLocaleString()} construction`,
+    ].join(' · ')
+
+    if (dataCount(data) > 0) {
+      return `Official sync ${result?.status || 'complete'}: ${imported}. Loaded ${describeLoadedData(data)}.`
+    }
+
+    if (result?.errors?.length) {
+      return `Sync ran, but no records loaded yet. First issue: ${result.errors[0]}`
+    }
+
+    return 'Sync ran, but no records matched the current import window yet.'
+  }
+
+  async function runOfficialSync() {
+    const result = await fetchJSON(`/api/sync?force=1&t=${Date.now()}`)
+
+    if (result?.error) {
+      throw new Error(result.detail || result.error)
+    }
+
+    return result
+  }
+
+  async function loadData({ autoSyncEmpty = false } = {}) {
     setLoading(true)
     setError('')
+    if (!autoSyncEmpty) setSyncStatus('')
 
     try {
-      const [recallData, projectData, facilityData] =
-        await Promise.all([
-          fetchJSON('/api/recalls'),
-          fetchJSON('/api/projects'),
-          fetchJSON('/api/facilities'),
-        ])
+      let nextData = await fetchCoreData()
 
-      setRecalls(
-        (recallData.results || []).map(normalizeRecall)
-      )
+      if (autoSyncEmpty && dataCount(nextData) === 0) {
+        setSyncing(true)
+        setSyncStatus(
+          'Local intelligence database is empty. Connecting to FDA/openFDA, USDA FSIS, construction feeds, and facility records now.'
+        )
 
-      setProjects(
-        (projectData.results || []).map(normalizeProject)
-      )
+        const syncResult = await runOfficialSync()
+        nextData = await fetchCoreData()
+        setSyncStatus(describeSyncResult(syncResult, nextData))
+      }
 
-      setFacilities(facilityData.facilities || [])
+      applyCoreData(nextData)
     } catch (loadError) {
       setError(loadError.message)
+      if (autoSyncEmpty) {
+        setSyncStatus(
+          'Santera could not complete the first intelligence sync. Check the local Pages/D1 dev server, then use Refresh.'
+        )
+      }
     } finally {
+      setSyncing(false)
       setLoading(false)
     }
   }
@@ -634,19 +793,29 @@ export default function App() {
   async function refreshIntelligence() {
     setSyncing(true)
     setError('')
+    setSyncStatus('Refreshing official FDA, USDA, construction, facility, and daily food-news intelligence...')
 
     try {
-      await fetchJSON(`/api/sync?force=1&t=${Date.now()}`)
-      await loadData()
+      const syncResult = await runOfficialSync()
+      const nextData = await fetchCoreData()
+      applyCoreData(nextData)
+      setSyncStatus(describeSyncResult(syncResult, nextData))
     } catch (syncError) {
-      setError(syncError.message)
+      try {
+        const nextData = await fetchCoreData()
+        applyCoreData(nextData)
+        setSyncStatus(`D1 sync did not complete, but live official sources loaded: ${describeLoadedData(nextData)}.`)
+      } catch (fallbackError) {
+        setError(`${syncError.message}; live fallback also failed: ${fallbackError.message}`)
+        setSyncStatus('Refresh did not complete. Santera kept the last loaded dataset on screen.')
+      }
     } finally {
       setSyncing(false)
     }
   }
 
   useEffect(() => {
-    loadData()
+    loadData({ autoSyncEmpty: true })
   }, [])
 
   useEffect(() => {
@@ -672,7 +841,15 @@ export default function App() {
 
       const key = event.key.toLowerCase()
       if (pendingG) {
-        const destinations = { f: 'facilities', t: 'route', r: 'recalls', c: 'construction', d: 'dashboard' }
+        const destinations = {
+          f: 'facilities',
+          t: 'route',
+          r: 'recalls',
+          c: 'construction',
+          d: 'dashboard',
+          m: 'map',
+          p: 'crm',
+        }
         if (destinations[key]) {
           event.preventDefault()
           setView(destinations[key])
@@ -693,14 +870,22 @@ export default function App() {
   }, [])
 
   const pageTitle = {
-    dashboard: 'Intelligence Overview',
+    dashboard: 'Executive Command',
+    mission: 'Mission Control',
     recalls: 'Recall Intelligence',
-    construction: 'Construction Intelligence',
+    construction: 'Expansion Intelligence',
     facilities: 'Facility Database',
-    map: 'Facility Map',
-    route: 'Route Planner',
-    collaboration: 'Enterprise Collaboration',
-    automation: 'Automation & Grounded AI',
+    map: 'GIS Opportunity Map',
+    territories: 'Territory Command',
+    crm: 'CRM Opportunity Engine',
+    calendar: 'Calendar Command',
+    integrations: 'Integration Center',
+    industry: 'Industry Intelligence',
+    route: 'Route Center',
+    admin: 'Team & Admin',
+    collaboration: 'Team & Admin',
+    automation: 'Sanitation Operating System',
+    reports: 'Data & License',
   }[view]
 
   return (
@@ -712,15 +897,17 @@ export default function App() {
           setSearch('')
         }}
         title={pageTitle}
-        eyebrow="FOOD MANUFACTURING PROSPECTING"
+        eyebrow="SANTERA ENTERPRISE"
         search={search}
         setSearch={setSearch}
         onRefresh={refreshIntelligence}
         refreshing={syncing}
+        sourceStatus={sourceStatus}
         routeCount={routeFacilities.length}
         facilityCount={facilities.length}
       >
         {error && <div className="error-banner">{error}</div>}
+        {syncStatus && <div className="sync-banner">{syncStatus}</div>}
 
         {loading ? (
           <div className="loading-panel">
@@ -729,10 +916,26 @@ export default function App() {
         ) : (
           <>
             {view === 'dashboard' && (
-              <Dashboard
+              <ExecutiveCommandCenterPage
                 recalls={recalls}
                 projects={projects}
                 facilities={facilities}
+                foodNews={foodNews}
+                sourceStatus={sourceStatus}
+                onNavigate={setView}
+                onOpenFacility={setSelectedFacility}
+                onOpenSanitationModule={openSanitationModule}
+                onSync={refreshIntelligence}
+              />
+            )}
+
+            {view === 'mission' && (
+              <MissionControl
+                recalls={recalls}
+                projects={projects}
+                facilities={facilities}
+                onNavigate={setView}
+                onSelectFacility={setSelectedFacility}
               />
             )}
 
@@ -741,9 +944,10 @@ export default function App() {
             )}
 
             {view === 'construction' && (
-              <ConstructionPage
+              <ExpansionIntelligencePage
                 projects={projects}
                 search={search}
+                onCreateOpportunity={() => setView('crm')}
               />
             )}
 
@@ -764,6 +968,61 @@ export default function App() {
                 onOpenFacility={setSelectedFacility}
                 onAddToRoute={addRouteFacility}
                 routeFacilities={routeFacilities}
+                recalls={recalls}
+                projects={projects}
+              />
+            )}
+
+            {view === 'territories' && (
+              <TerritoryMap
+                facilities={facilities}
+                recalls={recalls}
+                projects={projects}
+                onSelectFacility={setSelectedFacility}
+                onSelectRecall={recall => {
+                  setSearch(recall.firm || recall.firm_name || '')
+                  setView('recalls')
+                }}
+                onSelectProject={project => {
+                  setSearch(project.title || '')
+                  setView('construction')
+                }}
+                onAddToRoute={addRouteFacility}
+                routeFacilities={routeFacilities}
+              />
+            )}
+
+            {view === 'crm' && (
+              <CRMPage
+                facilities={facilities}
+                recalls={recalls}
+                projects={projects}
+                onSelectFacility={setSelectedFacility}
+                onNavigate={setView}
+              />
+            )}
+
+            {view === 'calendar' && (
+              <CalendarCenterPage
+                facilities={facilities}
+                recalls={recalls}
+                projects={projects}
+                routeFacilities={routeFacilities}
+              />
+            )}
+
+            {view === 'integrations' && (
+              <IntegrationCenterPage onNavigate={setView} />
+            )}
+
+            {view === 'industry' && (
+              <IndustryIntelligencePage
+                recalls={recalls}
+                projects={projects}
+                facilities={facilities}
+                foodNews={foodNews}
+                onNavigate={setView}
+                onSync={refreshIntelligence}
               />
             )}
 
@@ -778,13 +1037,26 @@ export default function App() {
               />
             )}
 
-            {view === 'collaboration' && (
+            {(view === 'admin' || view === 'collaboration') && (
               <CollaborationPage facilities={facilities} />
             )}
 
             {view === 'automation' && (
-              <AutomationPage />
+              <AutomationPage initialModule={sosInitialModule} onNavigate={setView} />
             )}
+
+            {view === 'reports' && (
+              <DataGovernancePage />
+            )}
+
+            <FloatingActionRail
+              onNavigate={nextView => {
+                setView(nextView)
+                setSearch('')
+              }}
+              onSync={refreshIntelligence}
+              syncing={syncing}
+            />
           </>
         )}
       </AppShell>
@@ -799,6 +1071,14 @@ export default function App() {
         projects={projects}
         currentSearch={search}
         onApplySearch={setSearch}
+      />
+
+      <SanteraCopilot
+        facilities={facilities}
+        recalls={recalls}
+        projects={projects}
+        onNavigate={nextView => { setView(nextView); setSearch('') }}
+        onSelectFacility={facility => { setSelectedFacility(facility); setView('facilities') }}
       />
 
       {selectedFacility && (

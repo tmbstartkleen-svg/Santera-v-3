@@ -8,4 +8,30 @@ export class CommandCenterEngine {
   constructor({ aiContext, scoring, analytics, eventBus, notifications } = {}) {
     this.aiContext = aiContext
     this.scoring = scoring
-    this.analytics =
+    this.analytics = analytics
+    this.eventBus = eventBus
+    this.notifications = notifications
+  }
+
+  summarize({ recalls = [], projects = [], facilities = [] } = {}) {
+    const criticalRecalls = recalls.filter(item => severityRank(item.priority) >= 4).length
+    const highRecalls = recalls.filter(item => severityRank(item.priority) >= 3).length
+    const highProjects = projects.filter(item => clamp(item.score) >= 75).length
+    const mappedFacilities = facilities.filter(item => item.lat && item.lng).length
+
+    return {
+      criticalRecalls,
+      highRecalls,
+      highProjects,
+      mappedFacilities,
+      facilityCoverage: facilities.length
+        ? clamp((mappedFacilities / facilities.length) * 100)
+        : 0,
+    }
+  }
+
+  publish(eventName, payload) {
+    this.eventBus?.publish?.(eventName, payload)
+    this.notifications?.notify?.(eventName, payload)
+  }
+}

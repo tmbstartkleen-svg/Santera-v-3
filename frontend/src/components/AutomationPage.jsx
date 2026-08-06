@@ -2,229 +2,330 @@ import { useEffect, useMemo, useState } from 'react'
 import './AutomationPage.css'
 import ExecutiveCommandLayer from './ExecutiveCommandLayer'
 
-const safeJson = async response => {
-  if (!response.ok) throw new Error(`${response.url}: ${response.status}`)
-  return response.json()
+const modules = [
+  ['command', 'Command Center'],
+  ['environmental', 'Environmental Monitoring'],
+  ['atp', 'ATP Data'],
+  ['apc', 'APC / Micro'],
+  ['ssops', 'SSOP Library'],
+  ['mss', 'Master Sanitation'],
+  ['preop', 'Pre-Op'],
+  ['nr', 'NR + CAPA'],
+  ['verification', 'Verification'],
+  ['loto', 'LOTO'],
+  ['chemicals', 'Chemicals'],
+  ['equipment', 'Equipment Risk'],
+  ['workforce', 'Workforce'],
+  ['training', 'Training'],
+  ['audits', 'Audits'],
+  ['documents', 'Documents'],
+  ['integrations', 'Integrations'],
+]
+
+const moduleIds = modules.map(([id]) => id)
+
+const initialRecords = {
+  environmental: [],
+  atp: [],
+  apc: [],
+  ssops: [],
+  mss: [],
+  nrs: [],
+  verification: [],
+  documents: [],
+  preop: [],
+  loto: [],
 }
 
-const nameOf = item => item?.name || item?.firm || item?.company || item?.facility_name || item?.title || 'Unknown facility'
-const locationOf = item => [item?.city, item?.state].filter(Boolean).join(', ') || 'Location unavailable'
-const priorityRank = { Critical: 4, High: 3, Medium: 2, Low: 1 }
-const mapSearch = (query, facility) => {
-  const location = [facility?.address, facility?.city, facility?.state, facility?.zip].filter(Boolean).join(', ')
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${query} near ${location || nameOf(facility)}`)}`
+const foundations = {
+  preop: ['Pre-Operational Inspection', 'Release production only after documented sanitation and FSQA verification.', ['Inspection templates', 'Findings and photos', 'Re-clean workflow', 'Production release']],
+  chemicals: ['Chemical Control', 'Control approved chemicals, concentrations, inventory, SDS files, and exceptions.', ['Concentration logs', 'Titration records', 'Inventory', 'SDS library']],
+  equipment: ['Equipment Sanitation Risk', 'Track harborage points, corrosion, damaged seals, hygienic design, and maintenance actions.', ['Risk register', 'Photo evidence', 'Work orders', 'Reinspection']],
+  workforce: ['Sanitation Workforce', 'Manage planned headcount, attendance, assignments, labor hours, and productivity.', ['Headcount plan', 'Attendance', 'Crew assignments', 'Labor variance']],
+  training: ['Training + Competency', 'Control role requirements, SSOP acknowledgements, hands-on verification, and expirations.', ['Training matrix', 'Expirations', 'Assessments', 'Digital signatures']],
+  audits: ['Audit Readiness', 'Organize SQF, BRCGS, customer, internal, FDA, and USDA readiness evidence.', ['Audit calendar', 'Findings', 'Corrective actions', 'Audit packet']],
 }
 
-function Badge({ children, tone = '' }) {
-  return <span className={`elite-badge ${String(tone).toLowerCase()}`}>{children}</span>
+function Status({ children, tone = '' }) {
+  return <span className={`sos-status ${String(tone).toLowerCase().replaceAll(' ', '-')}`}>{children}</span>
 }
 
-function MetricCard({ label, value, detail, tone, onClick }) {
-  return <button className={`elite-metric ${tone || ''}`} onClick={onClick} type="button">
-    <span>{label}</span>
-    <strong>{value}</strong>
-    <small>{detail}</small>
-    <i>Open →</i>
-  </button>
+function loadStoredRecords() {
+  try {
+    const saved = window.localStorage.getItem('santera-sanitation-records')
+    return saved ? { ...initialRecords, ...JSON.parse(saved) } : initialRecords
+  } catch {
+    return initialRecords
+  }
 }
 
-export default function AutomationPage() {
-  const [tab, setTab] = useState('growth')
-  const [data, setData] = useState({ facilities: [], recalls: [], projects: [] })
-  const [selectedFacilityId, setSelectedFacilityId] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [search, setSearch] = useState('')
+function RecordTable({ eyebrow, title, action, columns, rows, onAdd }) {
+  return (
+    <section className="sos-panel records-workspace">
+      <div className="sos-heading">
+        <div>
+          <p className="eyebrow">{eyebrow}</p>
+          <h3>{title}</h3>
+        </div>
+        <button className="sos-primary" type="button" onClick={onAdd}>{action}</button>
+      </div>
+
+      {rows.length ? (
+        <div className="sos-table-wrap">
+          <table>
+            <thead>
+              <tr>{columns.map(column => <th key={column}>{column}</th>)}</tr>
+            </thead>
+            <tbody>
+              {rows.map((row, index) => (
+                <tr key={index}>
+                  {row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="sos-empty">
+          <strong>No records loaded.</strong>
+          <span>Create the first controlled record or connect an approved source before using this module operationally.</span>
+        </div>
+      )}
+    </section>
+  )
+}
+
+export default function AutomationPage({ initialModule = 'command', onNavigate }) {
+  const [module, setModule] = useState('command')
+  const [query, setQuery] = useState('')
+  const [records, setRecords] = useState(loadStoredRecords)
+  const filter = list =>
+    list.filter(item => !query || JSON.stringify(item).toLowerCase().includes(query.toLowerCase()))
+  const add = (key, record) =>
+    setRecords(current => ({
+      ...current,
+      [key]: [
+        { ...record, id: `${key.toUpperCase()}-${Date.now().toString().slice(-6)}` },
+        ...(current[key] || []),
+      ],
+    }))
 
   useEffect(() => {
-    Promise.all([
-      fetch('/api/facilities').then(safeJson),
-      fetch('/api/recalls').then(safeJson),
-      fetch('/api/projects').then(safeJson),
-    ]).then(([facilities, recalls, projects]) => {
-      const next = {
-        facilities: facilities.facilities || [],
-        recalls: recalls.results || [],
-        projects: projects.results || [],
-      }
-      setData(next)
-      if (next.facilities[0]) setSelectedFacilityId(String(next.facilities[0].id))
-    }).catch(loadError => setError(loadError.message)).finally(() => setLoading(false))
-  }, [])
+    if (moduleIds.includes(initialModule)) setModule(initialModule)
+  }, [initialModule])
 
-  const selectedFacility = data.facilities.find(item => String(item.id) === String(selectedFacilityId)) || data.facilities[0]
-  const highRecalls = data.recalls.filter(item => ['Critical', 'High'].includes(item.priority)).length
-  const highProjects = data.projects.filter(item => ['Critical', 'High'].includes(item.priority)).length
+  useEffect(() => {
+    window.localStorage.setItem('santera-sanitation-records', JSON.stringify(records))
+  }, [records])
 
-  const intelligence = useMemo(() => {
-    const recallRows = data.recalls.map(item => ({
-      id: `recall-${item.id}`,
-      type: 'Recall',
-      title: nameOf(item),
-      subtitle: item.product || item.reason || 'Official recall record',
-      priority: item.priority || 'Medium',
-      location: locationOf(item),
-      source: item.source || 'Official source',
-      date: item.report_date || item.published_date || item.date || '',
-      url: item.source_url || '#',
-    }))
-    const projectRows = data.projects.map(item => ({
-      id: `project-${item.id}`,
-      type: 'New build / expansion',
-      title: item.title || nameOf(item),
-      subtitle: item.description || item.stage || 'Public project signal',
-      priority: item.priority || 'Medium',
-      location: locationOf(item),
-      source: item.source_name || item.source || 'Public source',
-      date: item.project_date || item.date || '',
-      url: item.source_url || item.link || '#',
-    }))
-    return [...recallRows, ...projectRows]
-      .filter(item => !search || JSON.stringify(item).toLowerCase().includes(search.toLowerCase()))
-      .sort((a, b) => (priorityRank[b.priority] || 0) - (priorityRank[a.priority] || 0) || String(b.date).localeCompare(String(a.date)))
-  }, [data, search])
+  const operatingStats = useMemo(() => {
+    const openNrs = records.nrs.filter(item => !/closed|complete|verified/i.test(item.status || '')).length
+    const criticalNrs = records.nrs.filter(item => /critical/i.test(item.severity || '')).length
+    const overdueMss = records.mss.filter(item =>
+      item.due && new Date(`${item.due}T23:59:59`) < new Date() && !/complete|closed/i.test(item.status || '')
+    ).length
+    const environmentalFindings = records.environmental.filter(item =>
+      /positive|detect|fail|investigation|corrective/i.test(`${item.result || ''} ${item.status || ''}`)
+    ).length
+    const atpPass = records.atp.filter(item => /pass|released/i.test(item.status || '')).length
+    const apcEscalations = records.apc.filter(item =>
+      /fail|hold|exceed|investigation|out/i.test(`${item.status || ''} ${item.result || ''}`)
+    ).length
+    const lotoOpen = records.loto.filter(item => !/closed|complete|verified/i.test(item.status || '')).length
+    const approvedSsops = records.ssops.filter(item => /approved|effective/i.test(item.status || '')).length
+    const effectiveDocs = records.documents.filter(item => /approved|effective/i.test(item.status || '')).length
+    const totalRecords = Object.values(records).reduce((sum, list) => sum + list.length, 0)
+    const riskItems =
+      criticalNrs +
+      overdueMss +
+      environmentalFindings +
+      apcEscalations +
+      records.atp.filter(item => /fail/i.test(item.status || '')).length +
+      records.verification.filter(item => /fail/i.test(item.status || '')).length
+    const health = totalRecords
+      ? Math.max(0, Math.round((1 - riskItems / Math.max(1, totalRecords)) * 1000) / 10)
+      : null
 
-  const filteredFacilities = useMemo(() => data.facilities.filter(item => {
-    if (!search) return true
-    return JSON.stringify(item).toLowerCase().includes(search.toLowerCase())
-  }), [data.facilities, search])
+    return {
+      openNrs,
+      criticalNrs,
+      overdueMss,
+      environmentalFindings,
+      atpPass,
+      apcEscalations,
+      lotoOpen,
+      approvedSsops,
+      effectiveDocs,
+      totalRecords,
+      health,
+    }
+  }, [records])
 
-  if (loading) return <div className="elite-loading">Loading Santera Executive OS…</div>
+  const alerts = useMemo(() => {
+    const items = []
+    records.environmental
+      .filter(item => /positive|detect|fail|investigation|corrective/i.test(`${item.result || ''} ${item.status || ''}`))
+      .forEach(item => items.push([`${item.organism || 'Environmental'} monitoring finding`, `${item.zone || 'Zone pending'} / ${item.location || 'Location pending'}`, 'critical']))
+    records.atp
+      .filter(item => /fail/i.test(item.status || ''))
+      .forEach(item => items.push(['ATP failure requires reclean verification', `${item.location || 'Location pending'} / ${item.rlu || 'RLU pending'}`, 'critical']))
+    records.apc
+      .filter(item => /fail|hold|exceed|investigation|out/i.test(`${item.status || ''} ${item.result || ''}`))
+      .forEach(item => items.push(['APC or micro result needs review', `${item.sample || 'Sample pending'} / ${item.result || 'Result pending'}`, 'warning']))
+    records.loto
+      .filter(item => /deviation|open|pending/i.test(item.status || ''))
+      .forEach(item => items.push(['LOTO control requires verification', `${item.equipment || 'Equipment pending'} / ${item.authorized || 'Authorized employee pending'}`, 'warning']))
+    records.verification
+      .filter(item => /fail/i.test(item.status || ''))
+      .forEach(item => items.push([`${item.type || 'Verification'} failure requires action`, `${item.location || 'Location pending'} / ${item.result || 'Result pending'}`, 'critical']))
+    records.mss
+      .filter(item => item.due && new Date(`${item.due}T23:59:59`) < new Date() && !/complete|closed/i.test(item.status || ''))
+      .forEach(item => items.push(['Master Sanitation item is overdue', `${item.area || 'Area pending'} / ${item.task || 'Task pending'}`, 'critical']))
+    records.nrs
+      .filter(item => /critical|high/i.test(item.severity || ''))
+      .forEach(item => items.push([`${item.severity || 'Open'} nonconformance`, `${item.area || 'Area pending'} / ${item.finding || 'Finding pending'}`, /critical/i.test(item.severity || '') ? 'critical' : 'warning']))
+    return items.slice(0, 6)
+  }, [records])
 
-  return <div className="automation-page elite-os">
-    {error && <div className="elite-error">Live intelligence warning: {error}</div>}
+  const kpis = useMemo(() => [
+    ['Total records', operatingStats.totalRecords.toLocaleString(), 'Created or imported records', 'info'],
+    ['EM findings', operatingStats.environmentalFindings.toLocaleString(), `${records.environmental.length} monitoring records`, operatingStats.environmentalFindings ? 'critical' : 'success'],
+    ['ATP pass rate', records.atp.length ? `${Math.round(operatingStats.atpPass / records.atp.length * 100)}%` : 'No data', `${records.atp.length} ATP records`, 'info'],
+    ['APC escalations', operatingStats.apcEscalations.toLocaleString(), `${records.apc.length} APC / micro records`, operatingStats.apcEscalations ? 'critical' : 'success'],
+    ['Open NRs', operatingStats.openNrs.toLocaleString(), `${operatingStats.criticalNrs} critical`, operatingStats.criticalNrs ? 'critical' : 'info'],
+    ['MSS overdue', operatingStats.overdueMss.toLocaleString(), 'Tasks past due', operatingStats.overdueMss ? 'critical' : 'success'],
+    ['Approved SSOPs', operatingStats.approvedSsops.toLocaleString(), `${records.ssops.length} total procedures`, 'info'],
+    ['LOTO open', operatingStats.lotoOpen.toLocaleString(), `${records.loto.length} LOTO records`, operatingStats.lotoOpen ? 'warning' : 'success'],
+    ['Effective documents', operatingStats.effectiveDocs.toLocaleString(), `${records.documents.length} controlled documents`, 'info'],
+  ], [operatingStats, records.apc.length, records.atp.length, records.documents.length, records.environmental.length, records.loto.length, records.ssops.length])
 
-    <section className="elite-hero">
-      <div className="elite-hero-copy">
-        <p className="eyebrow">SANTERA ENTERPRISE · CONTRACT SANITATION OPERATING SYSTEM</p>
-        <h2>Find the work. Win the work. Operate it flawlessly.</h2>
-        <p>One executive platform for FDA and USDA recalls, new construction, facility intelligence, sales, travel, CRM, sanitation operations, chemicals, SSOPs, compliance, workforce, and customer delivery.</p>
-        <div className="elite-hero-actions">
-          <button onClick={() => setTab('growth')}>Open Growth Command</button>
-          <button className="secondary" onClick={() => setTab('operations')}>Open Sanitation Operations</button>
+  function handleExecutiveNavigate(target) {
+    if (target === 'operations') return setModule('command')
+    if (target === 'growth') return onNavigate?.('crm')
+    if (target === 'facilities') return onNavigate?.('facilities')
+    if (target === 'travel') return onNavigate?.('route')
+    if (target === 'crm') return onNavigate?.('crm')
+  }
+
+  return (
+    <div className="automation-page sanitation-os">
+      <section className="sos-hero">
+        <div>
+          <p className="eyebrow">SANTERA SANITATION OPERATING SYSTEM</p>
+          <h2>Food safety execution. Verified every shift.</h2>
+          <p>One controlled system for environmental monitoring, ATP, APC/micro, SSOPs, master sanitation, LOTO, pre-op, NRs, CAPA, verification, chemicals, workforce, audits, documents, integrations, and executive oversight.</p>
         </div>
-      </div>
-      <div className="elite-identity">
-        <div className="elite-avatar">TB</div>
-        <span>Regional command</span>
-        <strong>Travis Blevins</strong>
-        <small>Regional Manager · StartKleen</small>
-        <div><i /> Live intelligence connected</div>
-      </div>
-    </section>
+        <div className="sos-score">
+          <span>Sanitation health</span>
+          <strong>{operatingStats.health ?? '--'}</strong>
+          <small>{operatingStats.totalRecords ? 'Computed from local records' : 'No records loaded'}</small>
+        </div>
+      </section>
 
-    <section className="elite-metrics">
-      <MetricCard label="Facility records" value={data.facilities.length} detail="Live facility database" tone="blue" onClick={() => setTab('facilities')} />
-      <MetricCard label="Priority recalls" value={highRecalls} detail={`${data.recalls.length} total FDA / USDA records`} tone="red" onClick={() => setTab('growth')} />
-      <MetricCard label="Priority growth signals" value={highProjects} detail={`${data.projects.length} new build and expansion records`} tone="gold" onClick={() => setTab('growth')} />
-      <MetricCard label="Sanitation OS" value="Ready" detail="Operations workspace foundation" tone="green" onClick={() => setTab('operations')} />
-    </section>
+      <section className="sos-context">
+        <div><span>Current operator</span><strong>Travis Blevins</strong><small>Regional Manager · StartKleen</small></div>
+        <div><span>Operating scope</span><strong>Enterprise Portfolio</strong><small>All authorized facilities</small></div>
+        <label><span>Search sanitation records</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="SSOP, NR, equipment, document..." /></label>
+      </section>
 
-    <section className="elite-toolbar">
-      <nav>
-        {[
-          ['growth', 'Growth Command'],
-          ['facilities', 'Facility Intelligence'],
-          ['travel', 'Travel & Territory'],
-          ['crm', 'Sales CRM'],
-          ['operations', 'Sanitation Operations'],
-        ].map(([id, label]) => <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{label}</button>)}
+      <nav className="sos-module-nav">
+        {modules.map(([id, label]) => (
+          <button key={id} type="button" className={module === id ? 'active' : ''} onClick={() => setModule(id)}>
+            {label}
+          </button>
+        ))}
       </nav>
-      <label><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search facilities, recalls, projects…" /></label>
-    </section>
 
-    {tab === 'growth' && <section className="elite-grid growth-layout">
-      <article className="elite-panel span-2">
-        <div className="elite-heading"><div><p className="eyebrow">FRONTLINE SALES INTELLIGENCE</p><h3>Highest-priority opportunities</h3></div><Badge tone="purple">{intelligence.length} signals</Badge></div>
-        <div className="elite-signal-list">
-          {intelligence.slice(0, 12).map(item => <a key={item.id} href={item.url} target="_blank" rel="noreferrer" className="elite-signal">
-            <div className={`signal-icon ${item.type === 'Recall' ? 'recall' : 'build'}`}>{item.type === 'Recall' ? 'R' : 'B'}</div>
-            <div><strong>{item.title}</strong><p>{item.subtitle}</p><small>{item.type} · {item.source} · {item.location}</small></div>
-            <Badge tone={item.priority}>{item.priority}</Badge>
-            <span className="row-arrow">↗</span>
-          </a>)}
-          {!intelligence.length && <div className="elite-empty">No live intelligence matches the current search.</div>}
-        </div>
-      </article>
-      <article className="elite-panel executive-brief">
-        <div className="elite-heading"><div><p className="eyebrow">EXECUTIVE BRIEF</p><h3>Today’s growth focus</h3></div></div>
-        <div className="brief-stat"><strong>{highRecalls}</strong><span>priority recall opportunities</span></div>
-        <div className="brief-stat"><strong>{highProjects}</strong><span>priority construction or expansion signals</span></div>
-        <div className="brief-stat"><strong>{data.facilities.length}</strong><span>facilities ready for territory review</span></div>
-        <button onClick={() => setTab('facilities')}>Review facility portfolio</button>
-      </article>
-      <article className="elite-panel quick-actions">
-        <div className="elite-heading"><div><p className="eyebrow">ONE-CLICK EXECUTION</p><h3>Sales actions</h3></div></div>
-        {['Create cold-call list', 'Draft verified outreach', 'Schedule plant visit', 'Build territory route', 'Open proposal pipeline', 'Review bid opportunities'].map(action => <button key={action}>{action}<span>→</span></button>)}
-      </article>
-    </section>}
+      {module === 'command' && (
+        <>
+          <section className="sos-kpis">
+            {kpis.map(([label, value, detail, tone]) => (
+              <article className={`sos-kpi ${tone}`} key={label}>
+                <span>{label}</span>
+                <strong>{value}</strong>
+                <small>{detail}</small>
+                <i />
+              </article>
+            ))}
+          </section>
+          <section className="sos-grid command-grid">
+            <article className="sos-panel span-2">
+              <div className="sos-heading"><div><p className="eyebrow">LIVE SHIFT CONTROL</p><h3>Sanitation release board</h3></div><Status tone={records.preop.length ? 'warning' : 'info'}>{records.preop.length} records</Status></div>
+              {records.preop.length ? <div className="release-board">{records.preop.map(item => <div key={item.id}><div><strong>{item.area || item.location || 'Area pending'}</strong><span>{item.status || 'Pending'}</span></div><div className="release-progress"><i style={{ width: `${/released|complete/i.test(item.status || '') ? 100 : 50}%` }} /></div><Status tone={/released|complete/i.test(item.status || '') ? 'success' : 'warning'}>{item.status || 'Pending'}</Status></div>)}</div> : <div className="sos-empty"><strong>No pre-op release records loaded.</strong><span>Create or import inspection records before using this board operationally.</span><button className="sos-primary" type="button" onClick={() => setModule('preop')}>Open pre-op module</button></div>}
+            </article>
+            <article className="sos-panel">
+              <div className="sos-heading"><div><p className="eyebrow">IMMEDIATE ATTENTION</p><h3>Risk alerts</h3></div></div>
+              {alerts.length ? <div className="alert-list">{alerts.map(([title, meta, tone]) => <div className={tone} key={`${title}-${meta}`}><i /><div><strong>{title}</strong><p>{meta}</p></div></div>)}</div> : <div className="sos-empty"><strong>No active alerts.</strong><span>Alerts will appear from failed verification, overdue MSS, environmental findings, APC escalations, LOTO deviations, or high-severity NRs.</span></div>}
+            </article>
+            <article className="sos-panel">
+              <div className="sos-heading"><div><p className="eyebrow">NR CONTROL</p><h3>Open nonconformances</h3></div><button type="button" onClick={() => setModule('nr')}>Open tracker</button></div>
+              {records.nrs.length ? <div className="compact-list">{records.nrs.map(item => <div key={item.id}><div><strong>{item.id}</strong><p>{item.finding}</p></div><Status tone={item.severity}>{item.severity}</Status></div>)}</div> : <div className="sos-empty"><strong>No NR records loaded.</strong><span>Create a nonconformance when a real finding is documented.</span></div>}
+            </article>
+            <article className="sos-panel">
+              <div className="sos-heading"><div><p className="eyebrow">VERIFICATION</p><h3>Latest checks</h3></div><button type="button" onClick={() => setModule('verification')}>View all</button></div>
+              {records.verification.length ? <div className="compact-list">{records.verification.map(item => <div key={item.id}><div><strong>{item.location}</strong><p>{item.type} / {item.result}</p></div><Status tone={item.status === 'Pass' ? 'success' : 'critical'}>{item.status}</Status></div>)}</div> : <div className="sos-empty"><strong>No verification records loaded.</strong><span>Record ATP, allergen, micro, or inspection results as they occur.</span></div>}
+            </article>
+          </section>
+        </>
+      )}
 
-    {tab === 'facilities' && <section className="elite-panel">
-      <div className="elite-heading"><div><p className="eyebrow">FACILITY INTELLIGENCE</p><h3>Food manufacturing portfolio</h3></div><Badge tone="blue">{filteredFacilities.length} facilities</Badge></div>
-      <div className="elite-facility-grid">
-        {filteredFacilities.map(facility => <button key={facility.id} className="elite-facility-card" onClick={() => { setSelectedFacilityId(String(facility.id)); setTab('travel') }}>
-          <div className="facility-card-top"><div className="facility-monogram">{nameOf(facility).slice(0, 2).toUpperCase()}</div><Badge tone={facility.priority || 'Medium'}>{facility.priority || 'Medium'}</Badge></div>
-          <h3>{nameOf(facility)}</h3>
-          <p>{locationOf(facility)}</p>
-          <div className="facility-data"><span>Employees<strong>{facility.employees || 'Not recorded'}</strong></span><span>Square feet<strong>{facility.square_feet || 'Not recorded'}</strong></span></div>
-          <div className="facility-card-actions"><span>Open travel intelligence</span><b>→</b></div>
-        </button>)}
-        {!filteredFacilities.length && <div className="elite-empty">No facilities match the current search.</div>}
-      </div>
-    </section>}
+      {module === 'environmental' && <RecordTable eyebrow="PATHOGEN + ZONE CONTROL" title="Environmental Monitoring" action="Record sample" columns={['Record', 'Zone', 'Location', 'Organism', 'Result', 'Corrective Action', 'Status']} rows={filter(records.environmental).map(x => [x.id, x.zone, x.location, x.organism, x.result, x.correctiveAction, <Status key="status" tone={x.status}>{x.status}</Status>])} onAdd={() => add('environmental', { zone: 'Zone pending', location: 'New sample location', organism: 'Target organism', result: 'Pending', correctiveAction: 'Pending verification', status: 'Pending' })} />}
+      {module === 'atp' && <RecordTable eyebrow="ATP RELEASE DATA" title="ATP Verification" action="Record ATP" columns={['Record', 'Location', 'RLU', 'Limit', 'Result', 'Corrective Action', 'Status']} rows={filter(records.atp).map(x => [x.id, x.location, x.rlu, x.limit, x.result, x.correctiveAction, <Status key="status" tone={x.status}>{x.status}</Status>])} onAdd={() => add('atp', { location: 'New ATP location', rlu: 'Pending', limit: '30 RLU', result: 'Pending', correctiveAction: 'None recorded', status: 'Pending' })} />}
+      {module === 'apc' && <RecordTable eyebrow="APC + MICROBIOLOGY" title="APC / Micro Data" action="Record lab result" columns={['Record', 'Sample', 'Matrix', 'Result', 'Specification', 'Lab Date', 'Status']} rows={filter(records.apc).map(x => [x.id, x.sample, x.matrix, x.result, x.specification, x.labDate, <Status key="status" tone={x.status}>{x.status}</Status>])} onAdd={() => add('apc', { sample: 'New sample', matrix: 'Surface / product', result: 'Pending', specification: 'Spec pending', labDate: new Date().toISOString().slice(0, 10), status: 'Pending' })} />}
+      {module === 'ssops' && <RecordTable eyebrow="CONTROLLED PROCEDURES" title="SSOP Library" action="Create SSOP" columns={['ID', 'Procedure', 'Area', 'Frequency', 'Revision', 'Owner', 'Status']} rows={filter(records.ssops).map(x => [x.id, x.title, x.area, x.frequency, `Rev ${x.revision}`, x.owner, <Status key="status" tone={x.status === 'Approved' ? 'success' : 'warning'}>{x.status}</Status>])} onAdd={() => add('ssops', { title: 'New sanitation procedure', area: 'Unassigned', frequency: 'Daily', revision: '1', owner: 'Travis Blevins', status: 'Draft' })} />}
+      {module === 'mss' && <RecordTable eyebrow="FREQUENCY + ACCOUNTABILITY" title="Master Sanitation Schedule" action="Schedule task" columns={['ID', 'Task', 'Area', 'Due', 'Assigned', 'Risk', 'Status']} rows={filter(records.mss).map(x => [x.id, x.task, x.area, x.due, x.assignee, <Status key="risk" tone={x.risk}>{x.risk}</Status>, <Status key="status" tone={x.status === 'Overdue' ? 'critical' : 'warning'}>{x.status}</Status>])} onAdd={() => add('mss', { task: 'New master sanitation task', area: 'Unassigned', due: new Date().toISOString().slice(0, 10), assignee: 'Travis Blevins', risk: 'Medium', status: 'Scheduled' })} />}
+      {module === 'nr' && <RecordTable eyebrow="NONCONFORMANCE TO EFFECTIVENESS" title="NR + CAPA Control" action="Create NR" columns={['NR', 'Finding', 'Area', 'Severity', 'Owner', 'Due', 'Workflow']} rows={filter(records.nrs).map(x => [x.id, x.finding, x.area, <Status key="severity" tone={x.severity}>{x.severity}</Status>, x.owner, x.due, x.status])} onAdd={() => add('nrs', { finding: 'New sanitation nonconformance', area: 'Unassigned', severity: 'High', owner: 'Travis Blevins', due: new Date().toISOString().slice(0, 10), status: 'Investigation' })} />}
+      {module === 'verification' && <RecordTable eyebrow="ATP · ALLERGEN · MICRO" title="Sanitation Verification" action="Record result" columns={['Record', 'Type', 'Location', 'Result', 'Threshold', 'Time', 'Status']} rows={filter(records.verification).map(x => [x.id, x.type, x.location, x.result, x.threshold, x.time, <Status key="status" tone={x.status === 'Pass' ? 'success' : 'critical'}>{x.status}</Status>])} onAdd={() => add('verification', { type: 'ATP', location: 'New sample location', result: 'Pending', threshold: '30 RLU', status: 'Pending', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })} />}
+      {module === 'loto' && <RecordTable eyebrow="LOCKOUT TAGOUT CONTROL" title="LOTO Records" action="Create LOTO record" columns={['Record', 'Equipment', 'Procedure', 'Authorized Employee', 'Verification', 'Date', 'Status']} rows={filter(records.loto).map(x => [x.id, x.equipment, x.procedure, x.authorized, x.verification, x.date, <Status key="status" tone={x.status}>{x.status}</Status>])} onAdd={() => add('loto', { equipment: 'Equipment pending', procedure: 'LOTO procedure pending', authorized: 'Authorized employee', verification: 'Pending', date: new Date().toISOString().slice(0, 10), status: 'Pending' })} />}
+      {module === 'documents' && <RecordTable eyebrow="VERSIONED SANITATION RECORDS" title="Controlled Documents" action="Upload document" columns={['Document', 'Title', 'Category', 'Revision', 'Owner', 'Status']} rows={filter(records.documents).map(x => [x.id, x.title, x.category, `Rev ${x.revision}`, x.owner, <Status key="status" tone={x.status === 'Effective' ? 'success' : 'warning'}>{x.status}</Status>])} onAdd={() => add('documents', { title: 'New controlled document', category: 'Program', revision: '1', owner: 'Travis Blevins', status: 'Draft' })} />}
 
-    {tab === 'travel' && <section className="elite-grid travel-layout">
-      <article className="elite-panel travel-selector">
-        <div className="elite-heading"><div><p className="eyebrow">TRAVEL & TERRITORY</p><h3>Selected facility</h3></div></div>
-        <select value={selectedFacilityId} onChange={event => setSelectedFacilityId(event.target.value)}>
-          {data.facilities.map(item => <option key={item.id} value={item.id}>{nameOf(item)} — {locationOf(item)}</option>)}
-        </select>
-        <div className="selected-facility"><strong>{nameOf(selectedFacility)}</strong><span>{locationOf(selectedFacility)}</span><p>{selectedFacility?.address || 'Street address not recorded'}</p></div>
-        <a href={mapSearch('directions', selectedFacility)} target="_blank" rel="noreferrer" className="primary-link">Open facility map ↗</a>
-      </article>
-      <article className="elite-panel span-2">
-        <div className="elite-heading"><div><p className="eyebrow">FIELD SUPPORT</p><h3>Plan the complete trip</h3></div></div>
-        <div className="travel-card-grid">
+      {foundations[module] && (
+        <section className="sos-grid foundation-grid">
+          <article className="sos-panel foundation-hero">
+            <p className="eyebrow">SANITATION MODULE</p>
+            <h3>{foundations[module][0]}</h3>
+            <p>{foundations[module][1]}</p>
+            <button className="sos-primary" type="button" onClick={() => module === 'preop' ? add('preop', { area: 'Unassigned area', status: 'Pending', owner: 'Travis Blevins' }) : setModule('documents')}>Create first record</button>
+          </article>
+          {foundations[module][2].map((item, index) => (
+            <article className="sos-panel foundation-card" key={item}>
+              <span>0{index + 1}</span>
+              <h3>{item}</h3>
+              <p>Structured records, evidence, ownership, due dates, approvals, and full history.</p>
+            </article>
+          ))}
+        </section>
+      )}
+
+      {module === 'integrations' && (
+        <section className="sos-grid integrations-grid">
+          <article className="sos-panel foundation-hero">
+            <p className="eyebrow">CONNECTED WORKSPACE</p>
+            <h3>Enterprise Integration Center</h3>
+            <p>Connect Santera to the tools used by sanitation leaders without losing the controlled sanitation record.</p>
+            <button className="sos-primary" type="button" onClick={() => onNavigate?.('integrations')}>Configure Microsoft 365</button>
+          </article>
           {[
-            ['Airports', 'commercial airport', 'A'],
-            ['Hotels', 'hotel', 'H'],
-            ['Restaurants', 'restaurant', 'R'],
-            ['Short-term rentals', 'vacation rental', 'S'],
-            ['Rental cars', 'rental car', 'C'],
-            ['Nearby prospects', 'food manufacturing facility', 'P'],
-          ].map(([title, query, icon]) => <a key={title} href={mapSearch(query, selectedFacility)} target="_blank" rel="noreferrer" className="travel-action-card"><div>{icon}</div><strong>{title}</strong><span>Search near {nameOf(selectedFacility)}</span><b>Open map ↗</b></a>)}
-        </div>
-      </article>
-    </section>}
+            ['Microsoft 365', 'Outlook, Teams, Entra ID, SharePoint and OneDrive', 'Requires OAuth'],
+            ['Outlook Calendar', 'Plant visits, audits, meetings and follow-ups', 'Requires OAuth'],
+            ['Apple Calendar', '.ics export and secure subscription feeds', 'Local export'],
+            ['PDF Engine', 'Controlled SSOP, CAPA, audit and executive reports', 'Local output'],
+          ].map(([name, detail, status]) => (
+            <article className="sos-panel integration-card" key={name}>
+              <div className="integration-mark">{name.slice(0, 1)}</div>
+              <div><h3>{name}</h3><p>{detail}</p></div>
+              <Status tone={status.includes('Local') ? 'success' : 'warning'}>{status}</Status>
+            </article>
+          ))}
+        </section>
+      )}
 
-    {tab === 'crm' && <section className="elite-grid crm-layout">
-      <article className="elite-panel span-2"><div className="elite-heading"><div><p className="eyebrow">SANITATION SALES CRM</p><h3>Pipeline operating model</h3></div><button className="elite-primary">Create opportunity</button></div><div className="pipeline-board">{['Intelligence', 'Qualified', 'Contacted', 'Plant Visit', 'Proposal', 'Negotiation', 'Won'].map((stage, index) => <div key={stage}><span>0{index + 1}</span><strong>{stage}</strong><small>{index < 3 ? 'Frontline growth' : index < 6 ? 'Active pursuit' : 'Mobilization'}</small></div>)}</div></article>
-      <article className="elite-panel"><div className="elite-heading"><div><p className="eyebrow">OUTREACH</p><h3>Three creation paths</h3></div></div>{['Use approved template', 'Write a new email', 'Generate with AI, then verify'].map(item => <button className="wide-action" key={item}>{item}<span>→</span></button>)}</article>
-      <article className="elite-panel"><div className="elite-heading"><div><p className="eyebrow">FOLLOW-UP CONTROL</p><h3>Never lose the next step</h3></div></div><p className="panel-copy">Every call, email, plant visit, recall signal, bid, and proposal should end with an owner and follow-up date.</p><button className="wide-action">Schedule follow-up<span>→</span></button><button className="wide-action">Open calendar<span>→</span></button></article>
-    </section>}
-
-    {tab === 'operations' && <section className="elite-grid operations-layout">
-      <article className="elite-panel span-2"><div className="elite-heading"><div><p className="eyebrow">CONTRACT SANITATION OPERATIONS</p><h3>Complete operating system</h3></div><Badge tone="green">Foundation active</Badge></div><div className="operations-card-grid">{[
-        ['SSOPs', 'Controlled procedures, revisions, approvals, training and execution'],
-        ['Master Sanitation', 'Recurring schedules, ownership, evidence and escalation'],
-        ['Pre-Op', 'Inspection, re-clean, verification and production release'],
-        ['NR + CAPA', 'Root cause, corrective action, effectiveness and closure'],
-        ['Verification', 'ATP, allergen, micro and environmental monitoring'],
-        ['Chemicals', 'Inventory, SDS, concentration, titration, usage and cost'],
-        ['Equipment Risk', 'Hygienic design, harborage, work orders and reinspection'],
-        ['Workforce', 'Staffing, attendance, training, productivity and labor'],
-        ['Audits', 'SQF, BRCGS, FDA, USDA, customer and internal readiness'],
-        ['Documents & PDF', 'Controlled records, signatures, versioning and audit packets'],
-      ].map(([title, detail], index) => <button key={title}><span>{String(index + 1).padStart(2, '0')}</span><strong>{title}</strong><p>{detail}</p><b>Open module →</b></button>)}</div></article>
-      <article className="elite-panel role-panel"><div className="elite-heading"><div><p className="eyebrow">ROLE-BASED COMMAND</p><h3>Leadership structure</h3></div></div>{['CEO', 'COO', 'CFO', 'Managing Director', 'Chief of Staff', 'Regional Manager', 'Area Manager', 'Wins Manager', 'Site Manager', 'Supervisor'].map(role => <div key={role}><span>{role}</span><Badge tone={role === 'Regional Manager' ? 'blue' : ''}>{role === 'Regional Manager' ? 'Current' : 'Configured'}</Badge></div>)}</article>
-      <article className="elite-panel"><div className="elite-heading"><div><p className="eyebrow">CONNECTED ENTERPRISE</p><h3>Integrations</h3></div></div>{['Microsoft Teams', 'Outlook Mail', 'Outlook Calendar', 'Apple Calendar', 'SharePoint / OneDrive', 'PDF Engine'].map(item => <button className="wide-action" key={item}>{item}<Badge tone="cyan">Planned</Badge></button>)}</article>
-    </section>}
-
-    <ExecutiveCommandLayer
-      activeTab={tab}
-      onNavigate={setTab}
-      intelligenceCount={highRecalls + highProjects}
-      facilityCount={data.facilities.length}
-    />
-  </div>
+      <ExecutiveCommandLayer
+        activeTab={module === 'command' ? 'operations' : module}
+        onNavigate={handleExecutiveNavigate}
+        intelligenceCount={alerts.length}
+        facilityCount={operatingStats.totalRecords}
+      />
+    </div>
+  )
 }
