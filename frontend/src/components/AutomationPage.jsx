@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import './AutomationPage.css'
 import ExecutiveCommandLayer from './ExecutiveCommandLayer'
+import { shouldUseServerRecords } from '../lib/operatingData'
 
 const modules = [
   ['command', 'Command Center'],
@@ -35,6 +36,13 @@ const initialRecords = {
   documents: [],
   preop: [],
   loto: [],
+}
+
+async function fetchJSON(url, options) {
+  const response = await fetch(url, options)
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.error || `Request failed: ${response.status}`)
+  return data
 }
 
 const foundations = {
@@ -99,20 +107,65 @@ export default function AutomationPage({ initialModule = 'command', onNavigate }
   const [module, setModule] = useState('command')
   const [query, setQuery] = useState('')
   const [records, setRecords] = useState(loadStoredRecords)
+  const [dataMode, setDataMode] = useState('Browser local fallback')
+  const [dataError, setDataError] = useState('')
   const filter = list =>
     list.filter(item => !query || JSON.stringify(item).toLowerCase().includes(query.toLowerCase()))
-  const add = (key, record) =>
+  const add = (key, record) => {
+    const savedRecord = { ...record, id: `${key.toUpperCase()}-${Date.now().toString().slice(-6)}` }
     setRecords(current => ({
       ...current,
       [key]: [
-        { ...record, id: `${key.toUpperCase()}-${Date.now().toString().slice(-6)}` },
+        savedRecord,
         ...(current[key] || []),
       ],
     }))
+    void saveSanitationRecord(key, savedRecord)
+  }
+
+  async function saveSanitationRecord(key, record) {
+    try {
+      await fetchJSON('/api/sanitation', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'save_record', module: key, record }),
+      })
+      setDataMode('Shared D1 sanitation records')
+      setDataError('')
+    } catch (error) {
+      setDataMode('Browser local fallback')
+      setDataError(error.message)
+    }
+  }
 
   useEffect(() => {
     if (moduleIds.includes(initialModule)) setModule(initialModule)
   }, [initialModule])
+
+  useEffect(() => {
+    let mounted = true
+    const localRecords = loadStoredRecords()
+
+    async function loadSanitationRecords() {
+      try {
+        const data = await fetchJSON('/api/sanitation')
+        if (!mounted) return
+        const loadedRecords = { ...initialRecords, ...(data.records || {}) }
+        if (shouldUseServerRecords(data.recordCount, localRecords)) {
+          setRecords(loadedRecords)
+        }
+        setDataMode(data.mode === 'shared' ? 'Shared D1 sanitation records' : 'Browser local fallback')
+        setDataError('')
+      } catch (error) {
+        if (!mounted) return
+        setDataMode('Browser local fallback')
+        setDataError(error.message)
+      }
+    }
+
+    loadSanitationRecords()
+    return () => { mounted = false }
+  }, [])
 
   useEffect(() => {
     window.localStorage.setItem('santera-sanitation-records', JSON.stringify(records))
@@ -218,8 +271,13 @@ export default function AutomationPage({ initialModule = 'command', onNavigate }
         <div className="sos-score">
           <span>Sanitation health</span>
           <strong>{operatingStats.health ?? '--'}</strong>
-          <small>{operatingStats.totalRecords ? 'Computed from local records' : 'No records loaded'}</small>
+          <small>{operatingStats.totalRecords ? `Computed from ${dataMode}` : 'No records loaded'}</small>
         </div>
+      </section>
+
+      <section className={`sos-data-strip ${dataError ? 'is-warning' : 'is-live'}`}>
+        <strong>{dataMode}</strong>
+        <span>{dataError ? `D1 save unavailable: ${dataError}. Local fallback remains active.` : 'Sanitation operating records save through the Santera API and remain available locally as fallback.'}</span>
       </section>
 
       <section className="sos-context">

@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import './ExecutiveCommandCenterPage.css'
+import {
+  shouldUseServerList,
+  shouldUseServerRecords,
+} from '../lib/operatingData'
 
 const PRIORITY_SCORE = { Critical: 100, High: 82, Medium: 60, Low: 35 }
 
@@ -155,6 +159,13 @@ function openExternal(url) {
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
+async function fetchJSONOptional(url) {
+  const response = await fetch(url)
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.error || `Request failed: ${response.status}`)
+  return data
+}
+
 export default function ExecutiveCommandCenterPage({
   recalls = [],
   projects = [],
@@ -170,23 +181,50 @@ export default function ExecutiveCommandCenterPage({
   const [dashboardMode, setDashboardMode] = useState(() =>
     loadStored('santera-dashboard-mode', 'daily')
   )
-
-  const opportunities = useMemo(
-    () => loadStored('santera-crm-opportunities', []),
-    []
+  const [opportunities, setOpportunities] = useState(() =>
+    loadStored('santera-crm-opportunities', [])
   )
   const relationships = useMemo(
     () => loadStored('santera-relationship-contacts', []),
     []
   )
-  const sanitationRecords = useMemo(
-    () => loadStored('santera-sanitation-records', {}),
-    []
+  const [sanitationRecords, setSanitationRecords] = useState(() =>
+    loadStored('santera-sanitation-records', {})
   )
 
   useEffect(() => {
     saveStored('santera-dashboard-mode', dashboardMode)
   }, [dashboardMode])
+
+  useEffect(() => {
+    let mounted = true
+
+    async function loadSharedOperatingData() {
+      const [crmResult, sanitationResult] = await Promise.allSettled([
+        fetchJSONOptional('/api/crm'),
+        fetchJSONOptional('/api/sanitation'),
+      ])
+
+      if (!mounted) return
+
+      if (crmResult.status === 'fulfilled') {
+        const localOpportunities = loadStored('santera-crm-opportunities', [])
+        if (shouldUseServerList(crmResult.value.opportunities, localOpportunities)) {
+          setOpportunities(crmResult.value.opportunities || [])
+        }
+      }
+
+      if (sanitationResult.status === 'fulfilled') {
+        const localRecords = loadStored('santera-sanitation-records', {})
+        if (shouldUseServerRecords(sanitationResult.value.recordCount, localRecords)) {
+          setSanitationRecords(sanitationResult.value.records || {})
+        }
+      }
+    }
+
+    loadSharedOperatingData()
+    return () => { mounted = false }
+  }, [])
 
   const metrics = useMemo(() => {
     const recallSources = countBy(recalls, 'source')
@@ -612,7 +650,7 @@ export default function ExecutiveCommandCenterPage({
         <aside className="ecc-command-tile">
           <span>Sanitation record base</span>
           <strong>{sanitationRecordCount.toLocaleString()}</strong>
-          <small>EM, ATP, APC, MSS, SSOP, and LOTO records stored locally until connected sources are approved.</small>
+          <small>EM, ATP, APC, MSS, SSOP, and LOTO records load from shared Santera data with browser fallback.</small>
           <button type="button" onClick={() => onOpenSanitationModule?.('command')}>Review OS</button>
         </aside>
       </section>

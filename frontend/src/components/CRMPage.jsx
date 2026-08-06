@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import './CRMPage.css'
 import './CRMOpportunityEngine.css'
 import { buildTerritorySummaries } from '../lib/territoryIntelligence'
+import { shouldUseServerList } from '../lib/operatingData'
 
 const STAGES = ['Lead', 'Qualified', 'Discovery', 'Proposal', 'Technical Review', 'Negotiation', 'Awarded', 'Implementation', 'Active Customer']
 const PROBABILITY = { Lead: 10, Qualified: 25, Discovery: 40, Proposal: 60, 'Technical Review': 70, Negotiation: 80, Awarded: 100, Implementation: 100, 'Active Customer': 100 }
 
-const defaultContacts = [{ id: 'contact-1', name: 'Contact discovery ready', title: 'Plant Manager / FSQA Manager', facility: 'Select a facility to begin', email: '', status: 'Not searched', confidence: 0 }]
+const defaultContacts = []
 const defaultTemplates = [
   { id: 'plant-visit', name: 'Plant visit introduction', subject: 'Introduction and facility visit request', body: `Hi {{first_name}},\n\nMy name is {{sender_name}}, and I am the Regional Manager for StartKleen. I would appreciate the opportunity to introduce our third-generation food safety and sanitation company and learn more about {{facility_name}}.\n\nWe support food manufacturing facilities with multi-shift sanitation coverage, transition planning, chemical solutions, and transparent operational reviews. Even if you are satisfied with your current provider, I would value the opportunity to connect and tour the facility.\n\nThank you,\n{{sender_name}}` },
   { id: 'fsqa', name: 'FSQA introduction', subject: 'Food safety and sanitation introduction', body: `Hi {{first_name}},\n\nI wanted to introduce myself and StartKleen. We provide third-party sanitation services for food manufacturing facilities, with a strong focus on food safety, documentation, accountability, and dependable multi-shift coverage.\n\nI would welcome a brief conversation about {{facility_name}} and any sanitation or operational priorities your team is working through.\n\nBest,\n{{sender_name}}` },
@@ -16,6 +17,12 @@ function loadStored(key, fallback) {
   try { const stored = window.localStorage.getItem(key); return stored ? JSON.parse(stored) : fallback } catch { return fallback }
 }
 function saveStored(key, value) { window.localStorage.setItem(key, JSON.stringify(value)) }
+async function fetchJSON(url, options) {
+  const response = await fetch(url, options)
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.error || `Request failed: ${response.status}`)
+  return data
+}
 function money(value) { return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(value || 0)) }
 function StatusPill({ children, tone = 'neutral' }) { return <span className={`crm-status crm-status--${tone}`}>{children}</span> }
 
@@ -29,6 +36,36 @@ export default function CRMPage({ facilities = [], recalls = [], projects = [], 
   const [search, setSearch] = useState('')
   const [selectedOpportunity, setSelectedOpportunity] = useState(null)
   const [templateForm, setTemplateForm] = useState({ name: '', subject: '', body: '' })
+  const [dataMode, setDataMode] = useState('Browser local fallback')
+  const [dataError, setDataError] = useState('')
+
+  useEffect(() => {
+    let mounted = true
+
+    async function loadCRM() {
+      try {
+        const data = await fetchJSON('/api/crm')
+        if (!mounted) return
+        const nextTemplates = data.templates?.length ? data.templates : loadStored('santera-crm-templates', defaultTemplates)
+        const localOpportunities = loadStored('santera-crm-opportunities', [])
+        const localContacts = loadStored('santera-crm-contacts', defaultContacts)
+        const localDrafts = loadStored('santera-crm-drafts', [])
+        setOpportunities(shouldUseServerList(data.opportunities, localOpportunities) ? data.opportunities || [] : localOpportunities)
+        setContacts(shouldUseServerList(data.contacts, localContacts) ? data.contacts || [] : localContacts)
+        setTemplates(nextTemplates.length ? nextTemplates : defaultTemplates)
+        setDrafts(shouldUseServerList(data.drafts, localDrafts) ? data.drafts || [] : localDrafts)
+        setDataMode(data.mode === 'shared' ? 'Shared D1 CRM' : 'Browser local fallback')
+        setDataError('')
+      } catch (error) {
+        if (!mounted) return
+        setDataMode('Browser local fallback')
+        setDataError(error.message)
+      }
+    }
+
+    loadCRM()
+    return () => { mounted = false }
+  }, [])
 
   const selectedTemplate = templates.find(item => item.id === selectedTemplateId) || templates[0]
   const facilityRows = useMemo(() => {
@@ -49,6 +86,20 @@ export default function CRMPage({ facilities = [], recalls = [], projects = [], 
   const highPriorityRecalls = recalls.filter(item => ['Critical', 'High'].includes(item.priority)).length
   const highPriorityProjects = projects.filter(item => ['Critical', 'High'].includes(item.priority) || Number(item.score || 0) >= 75).length
 
+  async function saveCRM(action, payload) {
+    try {
+      await fetchJSON('/api/crm', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action, ...payload }),
+      })
+      setDataMode('Shared D1 CRM')
+      setDataError('')
+    } catch (error) {
+      setDataMode('Browser local fallback')
+      setDataError(error.message)
+    }
+  }
   function persistOpportunities(next) { setOpportunities(next); saveStored('santera-crm-opportunities', next) }
   function createOpportunity(facility) {
     const name = facility.name || facility.facility_name || facility.company || 'Unnamed facility'
@@ -64,13 +115,20 @@ export default function CRMPage({ facilities = [], recalls = [], projects = [], 
       multiShift: 'Unknown', lastActivity: new Date().toISOString(), notes: '',
     }
     persistOpportunities([opportunity, ...opportunities])
+    void saveCRM('save_opportunity', { opportunity })
     setSelectedOpportunity(opportunity)
     setActiveTab('pipeline')
   }
   function updateOpportunity(id, patch) {
-    const next = opportunities.map(item => item.id === id ? { ...item, ...patch, lastActivity: new Date().toISOString() } : item)
+    let changed
+    const next = opportunities.map(item => {
+      if (item.id !== id) return item
+      changed = { ...item, ...patch, lastActivity: new Date().toISOString() }
+      return changed
+    })
     persistOpportunities(next)
-    setSelectedOpportunity(current => current?.id === id ? { ...current, ...patch } : current)
+    if (changed) void saveCRM('save_opportunity', { opportunity: changed })
+    setSelectedOpportunity(current => current?.id === id ? { ...current, ...patch, lastActivity: changed?.lastActivity || current.lastActivity } : current)
   }
   function moveStage(opportunity, direction) {
     const current = STAGES.indexOf(opportunity.stage)
@@ -81,21 +139,29 @@ export default function CRMPage({ facilities = [], recalls = [], projects = [], 
   function addContactForFacility(facility) {
     const facilityName = facility.name || facility.facility_name || facility.company || 'Facility'
     if (contacts.some(item => item.facility === facilityName)) return setActiveTab('contacts')
-    const next = [{ id: `contact-${Date.now()}`, name: 'Management contact research needed', title: 'Plant Manager / FSQA Manager', facility: facilityName, email: '', status: 'Pending verification', confidence: 0 }, ...contacts.filter(item => item.id !== 'contact-1')]
+    const contact = { id: `contact-${Date.now()}`, facilityId: facility.id || '', name: 'Management contact research needed', title: 'Plant Manager / FSQA Manager', facility: facilityName, email: '', status: 'Pending verification', confidence: 0 }
+    const next = [contact, ...contacts.filter(item => item.id !== 'contact-1')]
+    void saveCRM('save_contact', { contact })
     setContacts(next); saveStored('santera-crm-contacts', next); setActiveTab('contacts')
   }
   function createDraft(facility) {
     const facilityName = facility.name || facility.facility_name || facility.company || 'Facility'
     const contact = contacts.find(item => item.facility === facilityName)
-    const draft = { id: `draft-${Date.now()}`, facilityId: facility.id, facility: facilityName, contact: contact?.name || 'Decision maker not selected', email: contact?.email || '', subject: selectedTemplate?.subject || 'Introduction', body: (selectedTemplate?.body || '').replaceAll('{{first_name}}', contact?.name?.split(' ')[0] || 'there').replaceAll('{{facility_name}}', facilityName).replaceAll('{{sender_name}}', 'Travis Blevins'), status: 'Draft', createdAt: new Date().toISOString() }
+    const draft = { id: `draft-${Date.now()}`, facilityId: facility.id, templateId: selectedTemplate?.id || '', facility: facilityName, contact: contact?.name || 'Decision maker not selected', email: contact?.email || '', subject: selectedTemplate?.subject || 'Introduction', body: (selectedTemplate?.body || '').replaceAll('{{first_name}}', contact?.name?.split(' ')[0] || 'there').replaceAll('{{facility_name}}', facilityName).replaceAll('{{sender_name}}', 'Travis Blevins'), status: 'Draft', createdAt: new Date().toISOString() }
     const next = [draft, ...drafts]; setDrafts(next); saveStored('santera-crm-drafts', next); setActiveTab('drafts')
+    void saveCRM('save_draft', { draft })
   }
-  function updateDraftStatus(id, status) { const next = drafts.map(item => item.id === id ? { ...item, status } : item); setDrafts(next); saveStored('santera-crm-drafts', next) }
+  function updateDraftStatus(id, status) {
+    const next = drafts.map(item => item.id === id ? { ...item, status, updatedAt: new Date().toISOString() } : item)
+    setDrafts(next); saveStored('santera-crm-drafts', next)
+    void saveCRM('update_draft_status', { id, status })
+  }
   function addTemplate(event) {
     event.preventDefault()
     if (!templateForm.name.trim() || !templateForm.subject.trim() || !templateForm.body.trim()) return
     const template = { id: `template-${Date.now()}`, name: templateForm.name.trim(), subject: templateForm.subject.trim(), body: templateForm.body.trim() }
     const next = [...templates, template]; setTemplates(next); saveStored('santera-crm-templates', next); setSelectedTemplateId(template.id); setTemplateForm({ name: '', subject: '', body: '' })
+    void saveCRM('save_template', { template })
   }
 
   return (
@@ -103,6 +169,11 @@ export default function CRMPage({ facilities = [], recalls = [], projects = [], 
       <section className="crm-hero">
         <div><p className="crm-eyebrow">SALES + CUSTOMER ACQUISITION COMMAND</p><h2>Sanitation CRM built around territory growth.</h2><p>Convert facility intelligence, USDA/FDA recall pressure, and new construction signals into qualified opportunities, forecast annual sanitation revenue, coordinate outreach, and manage every account through implementation.</p></div>
         <div className="crm-hero__stats"><div><span>Pipeline</span><strong>{money(metrics.pipeline)}</strong></div><div><span>Weighted</span><strong>{money(metrics.weighted)}</strong></div><div><span>Opportunities</span><strong>{metrics.active}</strong></div></div>
+      </section>
+
+      <section className={`crm-data-strip ${dataError ? 'is-warning' : 'is-live'}`}>
+        <strong>{dataMode}</strong>
+        <span>{dataError ? `D1 save unavailable: ${dataError}. Local fallback remains active.` : 'Opportunities, contacts, templates, drafts, and CRM activity save through Santera API.'}</span>
       </section>
 
       <section className="crm-sales-focus" aria-label="Sales signal priorities">

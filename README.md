@@ -30,6 +30,7 @@ Santera should still open as a full sanitation operating system first. Sales is 
 - Calendar Command with free `.ics` export for Apple Calendar and Outlook
 - Data governance and license documentation
 - Connectivity audit separating live, D1-backed, browser-local, and setup-only data paths
+- Server-backed CRM and sanitation operating records with browser fallback
 - Live FDA food enforcement/recall proxy
 - Live USDA FSIS recall proxy
 - March 1, 2026 recall cutoff in the interface
@@ -95,6 +96,15 @@ See `docs/PHASE_TEST_PLAN.md`.
 ## Connectivity audit
 
 See `docs/SANTERA_CONNECTIVITY_AUDIT.md` for the current status of every major data path. The app now loads recalls and construction intelligence live-first, then falls back to cached D1 records when live public sources fail.
+
+## Build 18 server-backed CRM and Sanitation OS
+
+Santera now includes D1-backed APIs for the two highest-priority operating areas:
+
+- `/api/crm`: opportunities, contact intelligence, outreach templates, email drafts, and CRM activity history.
+- `/api/sanitation`: EM, ATP, APC/micro, SSOP, MSS, LOTO, pre-op, NR/CAPA, verification, documents, and module records.
+
+Apply `migrations/004_crm_sanitation_records.sql` or `BUILD-18-MIGRATION.sql` to create the new tables. The CRM, Sanitation OS, and Executive Command dashboard hydrate from these APIs and keep browser local storage as a free fallback when D1 is not available.
 
 ## v0.3 automatic database ingestion
 

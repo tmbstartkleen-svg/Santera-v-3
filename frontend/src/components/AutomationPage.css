@@ -70,6 +70,40 @@
   line-height: 1;
 }
 
+.sanitation-os .sos-data-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(148, 163, 184, .16);
+  border-radius: 8px;
+  background:
+    linear-gradient(135deg, rgba(8, 13, 22, .92), rgba(17, 24, 39, .86));
+  color: #b9c6d7;
+}
+
+.sanitation-os .sos-data-strip strong {
+  color: #f4f7fb;
+  font-size: .78rem;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+}
+
+.sanitation-os .sos-data-strip span {
+  color: #9fb0c4;
+  font-size: .86rem;
+}
+
+.sanitation-os .sos-data-strip.is-live {
+  border-color: rgba(216, 183, 106, .28);
+}
+
+.sanitation-os .sos-data-strip.is-warning {
+  border-color: rgba(245, 158, 11, .36);
+  background: rgba(245, 158, 11, .08);
+}
+
 .sanitation-os .sos-context {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

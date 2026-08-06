@@ -72,15 +72,15 @@ const CONNECTIVITY_AUDIT = [
   },
   {
     area: 'CRM',
-    data: 'Opportunities, drafts, local contacts, templates',
-    status: 'Browser-local',
-    action: 'Move opportunities, drafts, templates, and sales activity into D1 tables.',
+    data: 'Opportunities, CRM contacts, templates, drafts, activities',
+    status: 'D1-backed',
+    action: 'Add full pipeline activities, account hierarchy, and external CRM sync after OAuth.',
   },
   {
     area: 'Sanitation OS',
     data: 'Environmental monitoring, ATP, APC/micro, MSS, SSOP, LOTO, CAPA records',
-    status: 'Browser-local',
-    action: 'Create server tables and import/export gates before operational deployment.',
+    status: 'D1-backed',
+    action: 'Add signatures, attachments, import gates, and audit history before operational deployment.',
   },
   {
     area: 'Calendar',
