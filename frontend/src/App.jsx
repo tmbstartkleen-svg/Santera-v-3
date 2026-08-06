@@ -652,14 +652,44 @@ export default function App() {
     }
   }
 
+  async function fetchLiveThenCached(liveUrl, cachedUrl, fallback) {
+    try {
+      return await fetchJSON(liveUrl)
+    } catch (liveError) {
+      try {
+        const cached = await fetchJSON(cachedUrl)
+        return {
+          ...cached,
+          mode: cached.mode ? `${cached.mode}-fallback` : 'cached-fallback',
+          source_mode: `${cached.source_mode || fallback.source_mode || 'Cached source'} after live source failure`,
+          errors: [
+            `Live source failed: ${liveError.message}`,
+            ...(cached.errors || []),
+          ],
+        }
+      } catch (cachedError) {
+        return {
+          ...fallback,
+          mode: 'unavailable',
+          source_mode: fallback.source_mode || 'Source unavailable',
+          error: cachedError.message,
+          errors: [
+            `Live source failed: ${liveError.message}`,
+            `Cached source failed: ${cachedError.message}`,
+          ],
+        }
+      }
+    }
+  }
+
   async function fetchCoreData() {
     const [recallData, projectData, facilityData, newsData] =
       await Promise.all([
-        fetchJSONOptional('/api/recalls', {
+        fetchLiveThenCached('/api/recalls?live=1&limit=250', '/api/recalls?limit=250', {
           results: [],
           source_mode: 'FDA/openFDA and USDA FSIS',
         }),
-        fetchJSONOptional('/api/projects', {
+        fetchLiveThenCached('/api/projects?live=1&limit=250', '/api/projects?limit=250', {
           results: [],
           source_mode: 'Public construction feeds',
         }),

@@ -45,6 +45,69 @@ const PHASES = [
   ['Phase 4', 'Advanced workflow runtime, PDF generation, audit packets, AI-assisted sanitation actions'],
 ]
 
+const CONNECTIVITY_AUDIT = [
+  {
+    area: 'Executive Command',
+    data: 'Daily news, live-first recalls, live-first construction, D1 facilities',
+    status: 'Live + D1',
+    action: 'Monitor source failures and expose freshness timestamps per panel.',
+  },
+  {
+    area: 'Recall Intelligence',
+    data: 'FDA openFDA food enforcement and USDA FSIS recall API',
+    status: 'Live-first',
+    action: 'Keep newest-first, source, priority, and date filters as release gate tests.',
+  },
+  {
+    area: 'Expansion Intelligence',
+    data: 'Public RSS construction and food plant announcement discovery',
+    status: 'Live-first',
+    action: 'Add verification workflow before any outreach is marked qualified.',
+  },
+  {
+    area: 'Facility 360',
+    data: 'Facilities, contacts, notes, visits, tasks, timeline',
+    status: 'D1-backed',
+    action: 'Complete geocoding and contact verification before treating records as field-ready.',
+  },
+  {
+    area: 'CRM',
+    data: 'Opportunities, drafts, local contacts, templates',
+    status: 'Browser-local',
+    action: 'Move opportunities, drafts, templates, and sales activity into D1 tables.',
+  },
+  {
+    area: 'Sanitation OS',
+    data: 'Environmental monitoring, ATP, APC/micro, MSS, SSOP, LOTO, CAPA records',
+    status: 'Browser-local',
+    action: 'Create server tables and import/export gates before operational deployment.',
+  },
+  {
+    area: 'Calendar',
+    data: 'Generated visit, recall review, construction outreach, and route events',
+    status: 'Free ICS',
+    action: 'Add D1 calendar events, then Microsoft Graph writeback after OAuth.',
+  },
+  {
+    area: 'Microsoft + Apple Integrations',
+    data: 'Integration registry and setup paths',
+    status: 'Setup only',
+    action: 'Implement server-side OAuth and never store provider tokens in browser storage.',
+  },
+  {
+    area: 'Team + Admin',
+    data: 'Users, notifications, activity, audit log, assignments',
+    status: 'D1 model',
+    action: 'Enforce identity at the API boundary before multi-user production.',
+  },
+  {
+    area: 'Santera Copilot',
+    data: 'Loaded facilities, recalls, construction, and company intelligence',
+    status: 'Grounded local',
+    action: 'Add cited server-side assistant answers before external model deployment.',
+  },
+]
+
 export default function DataGovernancePage() {
   return (
     <section className="data-governance">
@@ -75,6 +138,33 @@ export default function DataGovernancePage() {
             </div>
           </article>
         ))}
+      </section>
+
+      <section className="dg-panel dg-audit">
+        <div className="dg-audit__heading">
+          <div>
+            <p className="dg-eyebrow">CONNECTIVITY AUDIT</p>
+            <h3>What is live, local, connected, or still setup-only</h3>
+          </div>
+          <span>{CONNECTIVITY_AUDIT.length} platform areas</span>
+        </div>
+
+        <div className="dg-audit-table">
+          <div className="dg-audit-row dg-audit-head">
+            <span>Area</span>
+            <span>Data path</span>
+            <span>Status</span>
+            <span>Next action</span>
+          </div>
+          {CONNECTIVITY_AUDIT.map(item => (
+            <div className="dg-audit-row" key={item.area}>
+              <strong>{item.area}</strong>
+              <span>{item.data}</span>
+              <code>{item.status}</code>
+              <span>{item.action}</span>
+            </div>
+          ))}
+        </div>
       </section>
 
       <div className="dg-layout">

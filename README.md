@@ -29,6 +29,7 @@ Santera should still open as a full sanitation operating system first. Sales is 
 - Integration Center for Microsoft 365, Outlook Mail, Outlook Calendar, Teams, SharePoint, OneDrive, Excel, Apple Calendar, PDF, and future providers
 - Calendar Command with free `.ics` export for Apple Calendar and Outlook
 - Data governance and license documentation
+- Connectivity audit separating live, D1-backed, browser-local, and setup-only data paths
 - Live FDA food enforcement/recall proxy
 - Live USDA FSIS recall proxy
 - March 1, 2026 recall cutoff in the interface
@@ -90,6 +91,10 @@ npm run build
 ```
 
 See `docs/PHASE_TEST_PLAN.md`.
+
+## Connectivity audit
+
+See `docs/SANTERA_CONNECTIVITY_AUDIT.md` for the current status of every major data path. The app now loads recalls and construction intelligence live-first, then falls back to cached D1 records when live public sources fail.
 
 ## v0.3 automatic database ingestion
 
