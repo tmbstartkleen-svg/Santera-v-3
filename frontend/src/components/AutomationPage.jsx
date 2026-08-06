@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import './AutomationPage.css'
+import ExecutiveCommandLayer from './ExecutiveCommandLayer'
 
 const safeJson = async response => {
   if (!response.ok) throw new Error(`${response.url}: ${response.status}`)
@@ -145,7 +146,6 @@ export default function AutomationPage() {
           {!intelligence.length && <div className="elite-empty">No live intelligence matches the current search.</div>}
         </div>
       </article>
-
       <article className="elite-panel executive-brief">
         <div className="elite-heading"><div><p className="eyebrow">EXECUTIVE BRIEF</p><h3>Today’s growth focus</h3></div></div>
         <div className="brief-stat"><strong>{highRecalls}</strong><span>priority recall opportunities</span></div>
@@ -153,7 +153,6 @@ export default function AutomationPage() {
         <div className="brief-stat"><strong>{data.facilities.length}</strong><span>facilities ready for territory review</span></div>
         <button onClick={() => setTab('facilities')}>Review facility portfolio</button>
       </article>
-
       <article className="elite-panel quick-actions">
         <div className="elite-heading"><div><p className="eyebrow">ONE-CLICK EXECUTION</p><h3>Sales actions</h3></div></div>
         {['Create cold-call list', 'Draft verified outreach', 'Schedule plant visit', 'Build territory route', 'Open proposal pipeline', 'Review bid opportunities'].map(action => <button key={action}>{action}<span>→</span></button>)}
@@ -183,7 +182,6 @@ export default function AutomationPage() {
         <div className="selected-facility"><strong>{nameOf(selectedFacility)}</strong><span>{locationOf(selectedFacility)}</span><p>{selectedFacility?.address || 'Street address not recorded'}</p></div>
         <a href={mapSearch('directions', selectedFacility)} target="_blank" rel="noreferrer" className="primary-link">Open facility map ↗</a>
       </article>
-
       <article className="elite-panel span-2">
         <div className="elite-heading"><div><p className="eyebrow">FIELD SUPPORT</p><h3>Plan the complete trip</h3></div></div>
         <div className="travel-card-grid">
@@ -221,5 +219,12 @@ export default function AutomationPage() {
       <article className="elite-panel role-panel"><div className="elite-heading"><div><p className="eyebrow">ROLE-BASED COMMAND</p><h3>Leadership structure</h3></div></div>{['CEO', 'COO', 'CFO', 'Managing Director', 'Chief of Staff', 'Regional Manager', 'Area Manager', 'Wins Manager', 'Site Manager', 'Supervisor'].map(role => <div key={role}><span>{role}</span><Badge tone={role === 'Regional Manager' ? 'blue' : ''}>{role === 'Regional Manager' ? 'Current' : 'Configured'}</Badge></div>)}</article>
       <article className="elite-panel"><div className="elite-heading"><div><p className="eyebrow">CONNECTED ENTERPRISE</p><h3>Integrations</h3></div></div>{['Microsoft Teams', 'Outlook Mail', 'Outlook Calendar', 'Apple Calendar', 'SharePoint / OneDrive', 'PDF Engine'].map(item => <button className="wide-action" key={item}>{item}<Badge tone="cyan">Planned</Badge></button>)}</article>
     </section>}
+
+    <ExecutiveCommandLayer
+      activeTab={tab}
+      onNavigate={setTab}
+      intelligenceCount={highRecalls + highProjects}
+      facilityCount={data.facilities.length}
+    />
   </div>
 }
