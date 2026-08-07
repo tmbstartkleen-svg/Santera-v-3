@@ -1,4 +1,4 @@
-/* Build 25: role-ready Today briefing with prioritized operating intelligence. */
+/* Build 26: official-source USDA NR tracking beside recall intelligence. */
 :root {
   --elite-black: #050505;
   --elite-ink: #0b0b0b;
@@ -178,7 +178,7 @@ body { color: var(--elite-ivory); }
 /* Enforced OS chrome for legacy modules that previously carried their own blue/green skins. */
 #root .cc-workspace :where(
   .tm-shell, .crm-page, .calendar-center, .integration-center, .industry-page,
-  .recall-command, .automation-page, .collaboration-page, .data-governance
+  .recall-command, .nr-tracker, .automation-page, .collaboration-page, .data-governance
 ) {
   background: transparent !important;
   color: var(--elite-ivory) !important;
@@ -200,7 +200,8 @@ body { color: var(--elite-ivory); }
   .release-board > div, .compact-list > div, .foundation-card, .integration-card,
   .collab-hero, .collab-org, .collab-metrics article, .collab-tabs, .collab-panel,
   .user-card, .assignment-list article, .notification-list article, .activity-feed article,
-  .dg-hero, .dg-license, .dg-section, .dg-panel, .dg-check, .dg-audit-row
+  .dg-hero, .dg-license, .dg-section, .dg-panel, .dg-check, .dg-audit-row,
+  .nr-hero, .nr-coverage-note, .nr-message, .nr-metrics article, .nr-filters, .nr-table-wrap, .nr-empty
 ) {
   border-color: var(--elite-border-gray) !important;
   border-radius: 4px !important;
@@ -208,6 +209,28 @@ body { color: var(--elite-ivory); }
   color: var(--elite-ivory) !important;
   box-shadow: 0 14px 38px rgba(0, 0, 0, 0.3) !important;
 }
+#root .cc-workspace .recall-workspace-tabs {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 6px;
+  border: 1px solid var(--elite-border-gray);
+  background: #080808;
+}
+#root .cc-workspace .recall-workspace-tabs button {
+  min-height: 62px;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  background: transparent !important;
+  text-align: left;
+}
+#root .cc-workspace .recall-workspace-tabs button span { color: #7f7a72; font-size: .6rem; font-weight: 900; letter-spacing: .14em; }
+#root .cc-workspace .recall-workspace-tabs button strong { font-size: .8rem; }
+#root .cc-workspace .recall-workspace-tabs button.is-active { border-color: var(--elite-border) !important; background: rgba(216,181,91,.08) !important; box-shadow: inset 3px 0 var(--elite-gold); }
 #root .cc-workspace :where(
   [class*="-badge"], [class*="-chip"], [class*="-agency"],
   .crm-status, .sos-status, .collab-badge, .ic-badge

@@ -15,7 +15,7 @@ const NAV_ITEMS = [
   ['integrations', 'Integrations', 'plug'],
   ['industry', 'Industry Sources', 'book'],
   ['route', 'Route Center', 'route'],
-  ['recalls', 'Recall Intelligence', 'alert'],
+  ['recalls', 'Recall + NR', 'alert'],
   ['construction', 'Expansion Intel', 'factory'],
   ['automation', 'Sanitation OS', 'chart'],
   ['admin', 'Team & Admin', 'settings'],

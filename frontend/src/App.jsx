@@ -22,6 +22,7 @@ import TerritoryMap from './components/TerritoryMap'
 import ActionCenterPage from './components/ActionCenterPage'
 import SanteraAIWorkstation from './components/SanteraAIWorkstation'
 import PlannerPage from './components/PlannerPage'
+import USDANRTracker from './components/USDANRTracker'
 import './ExecutivePlatform.css'
 import './EliteTheme.css'
 
@@ -221,7 +222,8 @@ function PriorityBadge({ priority, score }) {
   )
 }
 
-function RecallPage({ recalls, search }) {
+function RecallPage({ recalls, facilities, search }) {
+  const [workspace, setWorkspace] = useState('recalls')
   const [source, setSource] = useState('both')
   const [priority, setPriority] = useState('all')
   const [viewMode, setViewMode] = useState('facilities')
@@ -305,6 +307,12 @@ function RecallPage({ recalls, search }) {
 
   return (
     <>
+      <nav className="recall-workspace-tabs" aria-label="USDA and FDA compliance intelligence">
+        <button type="button" className={workspace === 'recalls' ? 'is-active' : ''} onClick={() => setWorkspace('recalls')}><span>FDA + USDA</span><strong>Recall Intelligence</strong></button>
+        <button type="button" className={workspace === 'nr' ? 'is-active' : ''} onClick={() => setWorkspace('nr')}><span>USDA FSIS</span><strong>NR Tracker</strong></button>
+      </nav>
+
+      {workspace === 'nr' ? <USDANRTracker facilities={facilities} search={search} /> : <>
       <section className="recall-command">
         <div className="recall-command__heading">
           <div>
@@ -489,6 +497,7 @@ function RecallPage({ recalls, search }) {
           ))}
         </section>
       )}
+      </>}
     </>
   )
 }
@@ -882,7 +891,7 @@ export default function App() {
     ai: 'Santera AI Workstation',
     planner: 'Company Planner',
     mission: 'Mission Control',
-    recalls: 'Recall Intelligence',
+    recalls: 'Recall & NR Intelligence',
     construction: 'Expansion Intelligence',
     facilities: 'Facility Database',
     map: 'GIS Opportunity Map',
@@ -967,7 +976,7 @@ export default function App() {
             )}
 
             {view === 'recalls' && (
-              <RecallPage recalls={recalls} search={search} />
+              <RecallPage recalls={recalls} facilities={facilities} search={search} />
             )}
 
             {view === 'construction' && (
