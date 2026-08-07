@@ -18,6 +18,7 @@ const NAV_ITEMS = [
   ['recalls', 'Recall + NR', 'alert'],
   ['construction', 'Expansion Intel', 'factory'],
   ['automation', 'Sanitation OS', 'chart'],
+  ['setup', 'Company Setup', 'building'],
   ['admin', 'Team & Admin', 'settings'],
   ['reports', 'Data & License', 'shield'],
 ]
@@ -28,7 +29,7 @@ const NAV_GROUPS = [
   ['Command', ['dashboard', 'actions', 'mission', 'ai', 'planner']],
   ['Growth', ['crm', 'territories', 'map', 'route', 'construction']],
   ['Operations', ['facilities', 'recalls', 'automation', 'calendar']],
-  ['Organization', ['integrations', 'industry', 'admin', 'reports']],
+  ['Organization', ['setup', 'admin', 'integrations', 'industry', 'reports']],
 ]
 
 function Icon({ name, size = 18 }) {

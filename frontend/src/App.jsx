@@ -7,6 +7,7 @@ import FacilityMap from './components/FacilityMap'
 import RoutePlanner from './components/RoutePlanner'
 import GeocodingPanel from './components/GeocodingPanel'
 import CollaborationPage from './components/CollaborationPage'
+import CompanySetupPage from './components/CompanySetupPage'
 import AutomationPage from './components/AutomationPage'
 import ProductivityCenter from './components/ProductivityCenter'
 import CRMPage from './components/CRMPage'
@@ -902,6 +903,7 @@ export default function App() {
     industry: 'Industry Intelligence',
     route: 'Route Center',
     admin: 'Team & Admin',
+    setup: 'Company Setup',
     collaboration: 'Team & Admin',
     automation: 'Sanitation Operating System',
     reports: 'Data & License',
@@ -1076,6 +1078,10 @@ export default function App() {
 
             {(view === 'admin' || view === 'collaboration') && (
               <CollaborationPage facilities={facilities} />
+            )}
+
+            {view === 'setup' && (
+              <CompanySetupPage />
             )}
 
             {view === 'automation' && (
