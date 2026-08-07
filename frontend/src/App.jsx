@@ -20,7 +20,11 @@ import MissionControl from './components/MissionControl'
 import SanteraCopilot from './components/SanteraCopilot'
 import TerritoryMap from './components/TerritoryMap'
 import ActionCenterPage from './components/ActionCenterPage'
+import SanteraAIWorkstation from './components/SanteraAIWorkstation'
+import PlannerPage from './components/PlannerPage'
 import './ExecutivePlatform.css'
+import './GoldTheme.css'
+import './ExpansionGold.css'
 
 const priorityRank = {
   Critical: 4,
@@ -552,33 +556,6 @@ function FacilitiesPage({ facilities, search, onSelectFacility }) {
   )
 }
 
-function FloatingActionRail({ onNavigate, onSync, syncing }) {
-  const actions = [
-    ['sync', syncing ? 'Syncing' : 'Sync', onSync],
-    ['recalls', 'Recalls', () => onNavigate('recalls')],
-    ['map', 'Map', () => onNavigate('map')],
-    ['crm', 'CRM', () => onNavigate('crm')],
-    ['industry', 'Industry', () => onNavigate('industry')],
-  ]
-
-  return (
-    <div className="floating-action-rail" aria-label="Primary quick actions">
-      {actions.map(([id, label, handler]) => (
-        <button
-          key={id}
-          type="button"
-          onClick={handler}
-          disabled={id === 'sync' && syncing}
-          title={id === 'sync' ? 'Pull live FDA, USDA, construction, and facility intelligence' : `Open ${label}`}
-        >
-          <span>{label.slice(0, 1)}</span>
-          <em>{label}</em>
-        </button>
-      ))}
-    </div>
-  )
-}
-
 export default function App() {
   const [view, setView] = useState('dashboard')
   const [search, setSearch] = useState('')
@@ -903,6 +880,8 @@ export default function App() {
   const pageTitle = {
     dashboard: 'Executive Command',
     actions: 'Signal-to-Action Command Center',
+    ai: 'Santera AI Workstation',
+    planner: 'Company Planner',
     mission: 'Mission Control',
     recalls: 'Recall Intelligence',
     construction: 'Expansion Intelligence',
@@ -968,6 +947,14 @@ export default function App() {
                 onNavigate={setView}
                 onSelectFacility={setSelectedFacility}
               />
+            )}
+
+            {view === 'ai' && (
+              <SanteraAIWorkstation facilities={facilities} recalls={recalls} projects={projects} onNavigate={setView} />
+            )}
+
+            {view === 'planner' && (
+              <PlannerPage facilities={facilities} onNavigate={setView} />
             )}
 
             {view === 'mission' && (
@@ -1049,6 +1036,7 @@ export default function App() {
                 recalls={recalls}
                 projects={projects}
                 routeFacilities={routeFacilities}
+                onNavigate={setView}
               />
             )}
 
@@ -1090,14 +1078,6 @@ export default function App() {
               <DataGovernancePage />
             )}
 
-            <FloatingActionRail
-              onNavigate={nextView => {
-                setView(nextView)
-                setSearch('')
-              }}
-              onSync={refreshIntelligence}
-              syncing={syncing}
-            />
           </>
         )}
       </AppShell>
@@ -1130,6 +1110,10 @@ export default function App() {
           onClose={() => setSelectedFacility(null)}
           onAddToRoute={addRouteFacility}
           onRemoveFromRoute={removeRouteFacility}
+          onFacilityUpdated={updated => {
+            setFacilities(current => current.map(item => String(item.id) === String(updated.id) ? { ...item, ...updated } : item))
+            setSelectedFacility(current => current && String(current.id) === String(updated.id) ? { ...current, ...updated } : current)
+          }}
           isInRoute={routeFacilities.some(
             item =>
               String(item.id) === String(selectedFacility.id)

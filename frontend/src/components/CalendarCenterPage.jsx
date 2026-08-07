@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { buildIcsCalendar, downloadIcs } from '../lib/calendarInterop'
 import { rankFacilityOpportunities } from '../lib/opportunityEngine'
 import './CalendarCenterPage.css'
@@ -84,11 +84,22 @@ export default function CalendarCenterPage({
   recalls = [],
   projects = [],
   routeFacilities = [],
+  onNavigate,
 }) {
-  const events = useMemo(
+  const [sharedEvents, setSharedEvents] = useState([])
+  const generatedEvents = useMemo(
     () => buildCalendarEvents({ facilities, recalls, projects, routeFacilities }),
     [facilities, projects, recalls, routeFacilities]
   )
+  useEffect(() => {
+    let mounted = true
+    fetch('/api/planner').then(response => response.json()).then(data => {
+      if (!mounted) return
+      setSharedEvents((data.tasks || []).filter(task => task.due_at).map(task => ({ id: `work-${task.id}`, title: task.title, type: 'Delegated Task', startsAt: task.reminder_at || task.due_at, endsAt: task.due_at, description: task.description, source: task.assigned_to_name ? `Assigned to ${task.assigned_to_name}` : 'Santera Planner', score: task.priority === 'Critical' ? 100 : task.priority === 'High' ? 82 : undefined })))
+    }).catch(() => {})
+    return () => { mounted = false }
+  }, [])
+  const events = useMemo(() => [...sharedEvents, ...generatedEvents].sort((a,b)=>String(a.startsAt).localeCompare(String(b.startsAt))), [generatedEvents, sharedEvents])
 
   const eventGroups = useMemo(() => {
     const map = new Map()
@@ -113,6 +124,7 @@ export default function CalendarCenterPage({
           <span>The internal calendar works without paid services. Outlook sync and Teams meeting creation can attach later through Microsoft Graph.</span>
         </div>
         <div className="cal-actions">
+          <button type="button" onClick={() => onNavigate?.('planner')}>Open Planner</button>
           <button type="button" onClick={() => downloadIcs(events)}>Download ICS</button>
           <button type="button" onClick={copyIcs}>Copy ICS</button>
         </div>
@@ -120,9 +132,9 @@ export default function CalendarCenterPage({
 
       <section className="cal-metrics">
         <article><span>Calendar records</span><strong>{events.length}</strong><small>Generated from Santera data</small></article>
+        <article><span>Delegated tasks</span><strong>{sharedEvents.length}</strong><small>Planner reminders</small></article>
         <article><span>Route visits</span><strong>{routeFacilities.length}</strong><small>Ready for scheduling</small></article>
         <article><span>Recall reviews</span><strong>{recalls.slice(0, 4).length}</strong><small>Official FDA/USDA signals</small></article>
-        <article><span>Construction outreach</span><strong>{projects.slice(0, 4).length}</strong><small>New business windows</small></article>
       </section>
 
       <div className="cal-layout">

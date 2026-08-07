@@ -117,6 +117,19 @@ Build 19 closes the loop between intelligence and accountable operating work:
 
 The API is available at `/api/action-center`. Apply `migrations/005_action_center.sql` (or `BUILD-19-MIGRATION.sql`) to add `action_signals`, `action_recommendations`, `action_assignments`, and `action_outcomes`.
 
+## Build 20 Gold Workplace
+
+Build 20 turns Santera into a more approachable company work platform:
+
+- A unified black-and-gold visual system across Mission Control, Route Center, Expansion Intelligence, Team & Admin, the shell, Santera branding, and Santera AI.
+- A dashboard workspace launcher replaces the duplicate bottom letter rail while retaining the full sidebar.
+- A shared D1-backed Santera AI Workstation where organization users can join workspaces and preserve grounded company discussions.
+- A delegated Planner with assignees, priorities, due dates, reminders, notifications, calendar records, ICS export, and Microsoft/Apple connection readiness.
+- Facility intelligence fields for in-house, contract, or hybrid sanitation and the known sanitation provider/source.
+- Organization-chart file staging, browser preview, and structured reporting relationships in Team & Admin.
+
+Apply `migrations/006_gold_workplace_foundation.sql`. Provider writes remain approval- and connection-dependent: Santera records and ICS work now; Graph, Teams, Planner/To Do, SharePoint/OneDrive, and provider calendar sync activate only after authorized connections are configured.
+
 ## v0.3 automatic database ingestion
 
 Santera now calls `/api/sync` when **Refresh Intelligence** is used and on initial app startup. The sync:

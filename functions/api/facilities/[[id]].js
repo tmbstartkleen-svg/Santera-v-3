@@ -44,18 +44,21 @@ export async function onRequestPost({ request, env }) {
     const now = new Date().toISOString();
     const id = f.id || crypto.randomUUID();
     await env.DB.prepare(`
-      INSERT INTO facilities (id,name,parent,address,city,state,phone,website,lat,lng,priority,status,category,products,employees,establishment_number,notes,source_url,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      INSERT INTO facilities (id,name,parent,address,city,state,phone,website,lat,lng,priority,status,category,products,employees,establishment_number,notes,source_url,created_at,updated_at,sanitation_model,sanitation_provider,sanitation_source,sanitation_verified_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET
         name=excluded.name,parent=excluded.parent,address=excluded.address,city=excluded.city,state=excluded.state,
         phone=excluded.phone,website=excluded.website,lat=excluded.lat,lng=excluded.lng,priority=excluded.priority,
         status=excluded.status,category=excluded.category,products=excluded.products,employees=excluded.employees,
-        establishment_number=excluded.establishment_number,notes=excluded.notes,source_url=excluded.source_url,updated_at=excluded.updated_at
+        establishment_number=excluded.establishment_number,notes=excluded.notes,source_url=excluded.source_url,updated_at=excluded.updated_at,
+        sanitation_model=excluded.sanitation_model,sanitation_provider=excluded.sanitation_provider,
+        sanitation_source=excluded.sanitation_source,sanitation_verified_at=excluded.sanitation_verified_at
     `).bind(
       id, f.name, f.parent || '', f.address, f.city, f.state || '', f.phone || '', f.website || '',
       f.lat ?? null, f.lng ?? null, f.priority || 'Medium', f.status || 'Prospect', f.category || '',
       f.products || '', f.employees ?? null, f.establishment_number || '', typeof f.notes === 'string' ? f.notes : '',
-      f.source_url || '', f.created_at || now, now
+      f.source_url || '', f.created_at || now, now, f.sanitation_model || 'Unknown', f.sanitation_provider || '',
+      f.sanitation_source || '', f.sanitation_verified_at || null
     ).run();
     return json({ ok: true, id });
   } catch (error) {

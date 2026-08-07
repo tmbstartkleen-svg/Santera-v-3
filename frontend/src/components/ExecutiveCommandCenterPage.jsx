@@ -23,6 +23,15 @@ const FILTERS = [
   ['crm', 'Sales CRM'],
 ]
 
+const WORKSPACE_LAUNCHER = [
+  ['AI', 'Santera AI', 'Shared company work intelligence', 'ai'],
+  ['AC', 'Action Center', 'Prioritized signals and verified action', 'actions'],
+  ['PL', 'Planner', 'Delegate tasks, reminders, and work', 'planner'],
+  ['SO', 'Sanitation OS', 'Facility execution and compliance', 'automation'],
+  ['CR', 'CRM', 'Territory pipeline and outreach', 'crm'],
+  ['CA', 'Calendar', 'Visits, tasks, and provider-ready events', 'calendar'],
+]
+
 const SANITATION_MODULES = [
   {
     id: 'environmental',
@@ -730,9 +739,23 @@ export default function ExecutiveCommandCenterPage({
           <strong>Approval-first</strong>
           <small>Santera can prepare work, but provider sends and tenant writes stay controlled.</small>
         </article>
-        <button type="button" onClick={() => onNavigate?.('automation')}>
-          Open Sanitation OS
+        <button type="button" onClick={() => onNavigate?.('ai')}>
+          Open Santera AI
         </button>
+      </section>
+
+      <section aria-label="Workspace launcher">
+        <header className="ecc-launcher-heading">
+          <div><p className="ecc-eyebrow">WORKSPACE LAUNCHER</p><h3>Start with the job—not the menu.</h3></div>
+          <span>The sidebar remains available for the full platform.</span>
+        </header>
+        <div className="ecc-workspace-launcher">
+          {WORKSPACE_LAUNCHER.map(([mark, title, detail, view]) => (
+            <button key={view} type="button" onClick={() => onNavigate?.(view)}>
+              <b>{mark}</b><strong>{title}</strong><small>{detail}</small>
+            </button>
+          ))}
+        </div>
       </section>
 
       {sourceErrors.length > 0 && (

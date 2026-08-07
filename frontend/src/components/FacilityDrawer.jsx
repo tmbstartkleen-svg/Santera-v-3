@@ -16,7 +16,7 @@ function Pill({ children, tone = '' }) { return <span className={`f360-pill ${to
 function Metric({ label: metricLabel, value, detail, tone = '' }) { return <article className={`f360-metric ${tone}`}><span>{metricLabel}</span><strong>{value}</strong><small>{detail}</small></article> }
 function Empty({ children }) { return <div className="f360-empty">{children}</div> }
 
-export default function FacilityDrawer({ facility, recalls = [], projects = [], onClose, onAddToRoute, onRemoveFromRoute, isInRoute = false }) {
+export default function FacilityDrawer({ facility, recalls = [], projects = [], onClose, onAddToRoute, onRemoveFromRoute, onFacilityUpdated, isInRoute = false }) {
   const [tab, setTab] = useState('overview')
   const [contacts, setContacts] = useState([])
   const [notes, setNotes] = useState([])
@@ -28,6 +28,7 @@ export default function FacilityDrawer({ facility, recalls = [], projects = [], 
   const [contactForm, setContactForm] = useState({ name: '', role: 'FSQA Manager', phone: '', email: '' })
   const [noteBody, setNoteBody] = useState('')
   const [taskForm, setTaskForm] = useState({ title: '', priority: 'High', due_at: '' })
+  const [sanitationProfile, setSanitationProfile] = useState({ model: facility?.sanitation_model || 'Unknown', provider: facility?.sanitation_provider || '', source: facility?.sanitation_source || '' })
 
   const facilityName = facility?.name || facility?.firm || 'Unknown facility'
   const facilityId = facility?.id
@@ -76,6 +77,7 @@ export default function FacilityDrawer({ facility, recalls = [], projects = [], 
     setVisits([])
     setTasks([])
     setTimeline([])
+    setSanitationProfile({ model: facility?.sanitation_model || 'Unknown', provider: facility?.sanitation_provider || '', source: facility?.sanitation_source || '' })
     loadWorkspace()
   }, [facilityId])
 
@@ -133,6 +135,16 @@ export default function FacilityDrawer({ facility, recalls = [], projects = [], 
   async function toggleTask(task) {
     await post('/api/tasks', { ...task, facility_id: facilityId, status: task.status === 'Completed' ? 'Open' : 'Completed' })
     await loadWorkspace()
+  }
+
+  async function saveSanitationProfile(event) {
+    event.preventDefault(); setBusy(true); setMessage('')
+    const updated = { ...facility, id: facilityId, sanitation_model: sanitationProfile.model, sanitation_provider: sanitationProfile.model === 'In-house' ? '' : sanitationProfile.provider, sanitation_source: sanitationProfile.source, sanitation_verified_at: new Date().toISOString() }
+    try {
+      const response = await fetch(`/api/facilities/${encodeURIComponent(facilityId)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(updated) })
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Facility profile save failed')
+      onFacilityUpdated?.(updated); setMessage('Sanitation delivery model saved as verified facility intelligence.')
+    } catch (error) { setMessage(error.message) } finally { setBusy(false) }
   }
 
   function stageEquipmentAction() {
@@ -222,6 +234,7 @@ export default function FacilityDrawer({ facility, recalls = [], projects = [], 
           </div></section>
           <section className="f360-panel"><div className="panel-heading"><div><p className="eyebrow">NEXT BEST ACTION</p><h3>{overdue.length ? 'Resolve overdue facility actions' : contacts.length ? 'Schedule a sanitation assessment' : 'Identify plant decision-makers'}</h3></div></div><p>{overdue.length ? `${overdue.length} action item${overdue.length === 1 ? '' : 's'} require follow-up.` : contacts.length ? 'Use the existing relationship data to request a plant walkthrough and sanitation program review.' : 'Build a verified contact map for plant leadership, operations, FSQA, maintenance, and sanitation.'}</p><button className="primary" type="button" onClick={() => setTab(overdue.length ? 'operations' : 'contacts')}>Open action workspace</button></section>
           <section className="f360-panel"><div className="panel-heading"><div><p className="eyebrow">FACILITY READINESS</p><h3>Verified record status</h3></div></div><div className="profile-grid compact">{readinessFacts.map(([key, value]) => <div key={key}><span>{key}</span><strong>{value}</strong></div>)}</div></section>
+          <section className="f360-panel span-2"><div className="panel-heading"><div><p className="eyebrow">SANITATION DELIVERY INTELLIGENCE</p><h3>Who cleans this facility?</h3></div><Pill tone={facility.sanitation_verified_at ? 'success' : 'warning'}>{facility.sanitation_verified_at ? 'Verified' : 'Research needed'}</Pill></div><form className="f360-form sanitation-provider-form" onSubmit={saveSanitationProfile}><select value={sanitationProfile.model} onChange={e => setSanitationProfile({ ...sanitationProfile, model: e.target.value })}><option>Unknown</option><option>In-house</option><option>Contract sanitation</option><option>Hybrid</option></select><input disabled={sanitationProfile.model === 'In-house'} value={sanitationProfile.provider} onChange={e => setSanitationProfile({ ...sanitationProfile, provider: e.target.value })} placeholder={sanitationProfile.model === 'In-house' ? 'No contractor' : 'Sanitation company, if known'} /><input value={sanitationProfile.source} onChange={e => setSanitationProfile({ ...sanitationProfile, source: e.target.value })} placeholder="Source or verification note"/><button className="primary" disabled={busy}>Save sanitation profile</button></form></section>
           <section className="f360-panel span-2"><div className="panel-heading"><div><p className="eyebrow">FACILITY HIERARCHY</p><h3>Production and sanitation structure</h3></div></div><div className="hierarchy"><div><strong>{facilityName}</strong><span>Facility</span></div><i>›</i><div><strong>Production</strong><span>Department</span></div><i>›</i><div><strong>Line 1–3</strong><span>Production lines</span></div><i>›</i><div><strong>Zones 1–4</strong><span>Sanitation zones</span></div><i>›</i><div><strong>Equipment</strong><span>Assets</span></div></div></section>
         </div>}
 
