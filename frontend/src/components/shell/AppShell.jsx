@@ -22,6 +22,15 @@ const NAV_ITEMS = [
   ['reports', 'Data & License', 'shield'],
 ]
 
+const PRIMARY_NAV_IDS = ['dashboard', 'actions', 'mission', 'facilities', 'crm', 'planner']
+
+const NAV_GROUPS = [
+  ['Command', ['dashboard', 'actions', 'mission', 'ai', 'planner']],
+  ['Growth', ['crm', 'territories', 'map', 'route', 'construction']],
+  ['Operations', ['facilities', 'recalls', 'automation', 'calendar']],
+  ['Organization', ['integrations', 'industry', 'admin', 'reports']],
+]
+
 function Icon({ name, size = 18 }) {
   const paths = {
     home: <><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-7h6v7"/></>,
@@ -43,6 +52,7 @@ function Icon({ name, size = 18 }) {
     checklist: <><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></>,
     book: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H21"/><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H21v20H6.5A2.5 2.5 0 0 1 4 19.5Z"/><path d="M8 7h9M8 11h7"/></>,
     settings: <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.09A1.7 1.7 0 0 0 9 19.35a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.63 15 1.7 1.7 0 0 0 3.07 14H3v-4h.09A1.7 1.7 0 0 0 4.65 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.63 1.7 1.7 0 0 0 10 3.07V3h4v.09A1.7 1.7 0 0 0 15 4.65a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.37 9 1.7 1.7 0 0 0 20.93 10H21v4h-.09A1.7 1.7 0 0 0 19.4 15Z"/></>,
+    apps: <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
     search: <><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></>,
     bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></>,
     menu: <><path d="M4 6h16M4 12h16M4 18h16"/></>,
@@ -53,6 +63,58 @@ function Icon({ name, size = 18 }) {
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {paths[name] || paths.home}
     </svg>
+  )
+}
+
+function AppLauncher({ open, onClose, onNavigate }) {
+  const [query, setQuery] = useState('')
+
+  useEffect(() => {
+    if (!open) setQuery('')
+  }, [open])
+
+  if (!open) return null
+
+  const normalizedQuery = query.trim().toLowerCase()
+
+  return (
+    <div className="cc-launcher-backdrop" onMouseDown={onClose}>
+      <section className="cc-launcher" role="dialog" aria-modal="true" aria-label="Santera workspace launcher" onMouseDown={event => event.stopPropagation()}>
+        <header className="cc-launcher__header">
+          <div>
+            <p>SANTERA OS</p>
+            <h2>Workspace launcher</h2>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close workspace launcher"><Icon name="close" /></button>
+        </header>
+        <label className="cc-launcher__search">
+          <Icon name="search" />
+          <input autoFocus value={query} onChange={event => setQuery(event.target.value)} placeholder="Find a workspace…" />
+        </label>
+        <div className="cc-launcher__groups">
+          {NAV_GROUPS.map(([group, ids]) => {
+            const items = ids
+              .map(id => NAV_ITEMS.find(item => item[0] === id))
+              .filter(item => item && (!normalizedQuery || item[1].toLowerCase().includes(normalizedQuery)))
+            if (!items.length) return null
+            return (
+              <section className="cc-launcher__group" key={group}>
+                <h3>{group}</h3>
+                <div className="cc-launcher__grid">
+                  {items.map(([id, label, icon]) => (
+                    <button key={id} type="button" onClick={() => { onNavigate(id); onClose() }}>
+                      <span><Icon name={icon} size={21} /></span>
+                      <strong>{label}</strong>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )
+          })}
+          {normalizedQuery && !NAV_ITEMS.some(([, label]) => label.toLowerCase().includes(normalizedQuery)) && <p className="cc-launcher__empty">No matching workspace.</p>}
+        </div>
+      </section>
+    </div>
   )
 }
 
@@ -108,6 +170,9 @@ export default function AppShell({
   const [collapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
+  const [launcherOpen, setLauncherOpen] = useState(false)
+  const primaryItems = NAV_ITEMS.filter(([id]) => PRIMARY_NAV_IDS.includes(id))
+  const activeSecondaryItem = PRIMARY_NAV_IDS.includes(view) ? null : NAV_ITEMS.find(([id]) => id === view)
 
   useEffect(() => {
     function onKeyDown(event) {
@@ -117,6 +182,7 @@ export default function AppShell({
       }
       if (event.key === 'Escape') {
         setCommandOpen(false)
+        setLauncherOpen(false)
         setMobileOpen(false)
       }
     }
@@ -142,13 +208,29 @@ export default function AppShell({
         </div>
 
         <nav className="cc-nav" aria-label="Primary navigation">
-          {NAV_ITEMS.map(([id, label, icon]) => (
+          <span className="cc-nav__label">Pinned</span>
+          {primaryItems.map(([id, label, icon]) => (
             <button key={id} type="button" className={view === id ? 'is-active' : ''} onClick={() => navigate(id)} title={collapsed ? label : undefined}>
               <Icon name={icon} />
               <span>{label}</span>
               {id === 'route' && routeCount > 0 && <em>{routeCount}</em>}
             </button>
           ))}
+          {activeSecondaryItem && (
+            <>
+              <span className="cc-nav__label">Open</span>
+              <button type="button" className="is-active" onClick={() => navigate(activeSecondaryItem[0])}>
+                <Icon name={activeSecondaryItem[2]} />
+                <span>{activeSecondaryItem[1]}</span>
+              </button>
+            </>
+          )}
+          <span className="cc-nav__label">System</span>
+          <button className="cc-nav__launcher" type="button" onClick={() => setLauncherOpen(true)}>
+            <Icon name="apps" />
+            <span>All Workspaces</span>
+            <em>18</em>
+          </button>
         </nav>
 
       </aside>
@@ -192,6 +274,7 @@ export default function AppShell({
       {mobileOpen && <button className="cc-mobile-backdrop" type="button" onClick={() => setMobileOpen(false)} aria-label="Close navigation" />}
 
       <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} onNavigate={navigate} />
+      <AppLauncher open={launcherOpen} onClose={() => setLauncherOpen(false)} onNavigate={navigate} />
     </div>
   )
 }

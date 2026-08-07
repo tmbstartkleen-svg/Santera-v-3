@@ -168,6 +168,59 @@ body { color: var(--elite-ivory); }
   border-color: rgba(241, 210, 122, 0.42) !important;
 }
 
+/* Enforced OS chrome for legacy modules that previously carried their own blue/green skins. */
+#root .cc-workspace :where(
+  .tm-shell, .crm-page, .calendar-center, .integration-center, .industry-page,
+  .recall-command, .automation-page, .collaboration-page, .data-governance
+) {
+  background: transparent !important;
+  color: var(--elite-ivory) !important;
+}
+#root .cc-workspace :where(
+  .tm-header, .tm-metric, .tm-toolbar, .tm-panel, .tm-panel__header, .tm-panel__summary,
+  .tm-queue-item, .tm-popup, .tm-map-status, .tm-empty-state,
+  .geocoding-panel, .geocoding-stat, .geocoding-summary, .intelligence-card, .empty-panel,
+  .crm-hero, .crm-data-strip, .crm-sales-focus button, .crm-panel, .crm-kanban__column,
+  .crm-kanban__column article, .crm-hero__stats div, .crm-pipeline article,
+  .crm-contact-grid article, .crm-draft-list article, .crm-connections article,
+  .crm-connection-note, .crm-territory-card, .crm-territory-stats div,
+  .cal-hero, .cal-metrics article, .cal-agenda, .cal-event, .cal-side, .cal-provider,
+  .ic-hero, .ic-status-block, .ic-guardrails article, .ic-card, .ic-roadmap,
+  .industry-hero, .industry-message, .industry-metrics article, .industry-overview, .industry-overview article,
+  .industry-source-card, .recall-command__heading, .recall-command__summary,
+  .recall-filter-grid, .recall-filter-group, .recall-segment, .recall-priority-row,
+  .sos-hero, .sos-data-strip, .sos-context, .sos-module-nav, .sos-kpi, .sos-panel,
+  .release-board > div, .compact-list > div, .foundation-card, .integration-card,
+  .collab-hero, .collab-org, .collab-metrics article, .collab-tabs, .collab-panel,
+  .user-card, .assignment-list article, .notification-list article, .activity-feed article,
+  .dg-hero, .dg-license, .dg-section, .dg-panel, .dg-check, .dg-audit-row
+) {
+  border-color: var(--elite-border-gray) !important;
+  background: linear-gradient(145deg, #181818, #080808) !important;
+  color: var(--elite-ivory) !important;
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.3) !important;
+}
+#root .cc-workspace :where(
+  [class*="-badge"], [class*="-chip"], [class*="-agency"],
+  .crm-status, .sos-status, .collab-badge, .ic-badge
+) {
+  border-color: rgba(216, 181, 91, 0.25) !important;
+  background: rgba(216, 181, 91, 0.1) !important;
+  color: var(--elite-gold-bright) !important;
+}
+#root .cc-workspace :where([class*="progress"] > span, [class*="progress"] > i, .release-progress i) {
+  background: linear-gradient(90deg, var(--elite-gold-deep), var(--elite-gold-bright)) !important;
+}
+#root .cc-workspace :where(.tm-live-dot, .sos-data-strip.is-live::before, .crm-data-strip.is-live::before) {
+  background: var(--elite-gold-bright) !important;
+  box-shadow: 0 0 0 4px rgba(216, 181, 91, 0.12) !important;
+}
+#root .cc-workspace :where(.crm-avatar, .crm-connection-icon, .ic-mark, .integration-mark, .user-avatar, .activity-icon) {
+  background: linear-gradient(145deg, #262013, #0b0b0b) !important;
+  border: 1px solid var(--elite-border) !important;
+  color: var(--elite-gold-bright) !important;
+}
+
 /* Shell and brand polish. */
 .cc-shell, .cc-main-column { background-color: var(--elite-black) !important; }
 .cc-main-column { grid-template-rows: auto minmax(0, 1fr) !important; }
@@ -176,8 +229,74 @@ body { color: var(--elite-ivory); }
 .cc-statusbar { border-color: var(--elite-border-gray); background: #070707 !important; color: #77736b; }
 .cc-brand__copy strong { color: var(--elite-gold-bright) !important; }
 .cc-brand__mark { box-shadow: 0 0 28px rgba(216, 181, 91, 0.26), inset 0 0 12px rgba(255, 255, 255, 0.2) !important; }
-.cc-nav button:hover { transform: translateX(3px); }
-.cc-nav button.is-active { color: var(--elite-gold-bright) !important; }
+.cc-nav button:hover { transform: translateX(3px); background: rgba(216, 181, 91, 0.07) !important; }
+.cc-nav button.is-active {
+  border-color: rgba(216, 181, 91, 0.32) !important;
+  background: linear-gradient(90deg, rgba(216, 181, 91, 0.16), rgba(216, 181, 91, 0.035)) !important;
+  color: var(--elite-gold-bright) !important;
+  box-shadow: inset 3px 0 var(--elite-gold) !important;
+}
+.cc-nav__label {
+  padding: 11px 12px 2px;
+  color: #77736b;
+  font-size: 0.61rem;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.cc-shell.is-collapsed .cc-nav__label,
+.cc-shell.has-right-panel .cc-nav__label { display: none; }
+.cc-nav__launcher {
+  border-color: rgba(216, 181, 91, 0.25) !important;
+  background: rgba(216, 181, 91, 0.07) !important;
+  color: var(--elite-gold-bright) !important;
+}
+.cc-launcher-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(14px);
+}
+.cc-launcher {
+  width: min(920px, calc(100vw - 32px));
+  max-height: min(780px, calc(100vh - 40px));
+  overflow: auto;
+  border: 1px solid rgba(216, 181, 91, 0.28);
+  border-radius: 24px;
+  background: radial-gradient(circle at 90% 0%, rgba(216, 181, 91, 0.09), transparent 30%), #090909;
+  box-shadow: 0 38px 120px rgba(0, 0, 0, 0.72);
+}
+.cc-launcher__header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px 26px 16px;
+  background: rgba(9, 9, 9, 0.94);
+  backdrop-filter: blur(14px);
+}
+.cc-launcher__header p { margin: 0 0 5px; color: var(--elite-gold); font-size: 0.65rem; font-weight: 900; letter-spacing: 0.18em; }
+.cc-launcher__header h2 { margin: 0; color: var(--elite-gold-bright); font: 800 1.7rem/1 Georgia, "Times New Roman", serif; }
+.cc-launcher__header button { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--elite-border-gray); border-radius: 12px; background: #141414; color: var(--elite-gold-bright); cursor: pointer; }
+.cc-launcher__search { display: flex; align-items: center; gap: 11px; margin: 0 26px 12px; padding: 0 15px; height: 50px; border: 1px solid var(--elite-border); border-radius: 14px; background: #050505; color: var(--elite-gold); }
+.cc-launcher__search input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--elite-ivory); }
+.cc-launcher__groups { display: grid; gap: 23px; padding: 14px 26px 28px; }
+.cc-launcher__group h3 { margin: 0 0 10px; color: var(--elite-gold); font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; }
+.cc-launcher__grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.cc-launcher__grid button { min-height: 108px; display: grid; align-content: center; justify-items: center; gap: 11px; padding: 15px 8px; border: 1px solid var(--elite-border-gray); border-radius: 16px; background: linear-gradient(145deg, #191919, #0c0c0c); color: var(--elite-gold-bright); cursor: pointer; }
+.cc-launcher__grid button > span { display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid var(--elite-border); border-radius: 14px; background: rgba(216, 181, 91, 0.07); }
+.cc-launcher__grid strong { color: var(--elite-gold-bright); font-size: 0.77rem; text-align: center; }
+.cc-launcher__empty { padding: 35px; color: var(--elite-silver); text-align: center; }
+.cc-command-backdrop { background: rgba(0, 0, 0, 0.78) !important; backdrop-filter: blur(12px); }
+.cc-command { border-color: var(--elite-border) !important; background: #090909 !important; }
+.cc-command__search, .cc-command__list button { border-color: var(--elite-border-gray) !important; color: var(--elite-silver) !important; }
+.cc-command__list button:hover { background: rgba(216, 181, 91, 0.08) !important; color: var(--elite-gold-bright) !important; }
 .santera-copilot-launcher {
   border-color: rgba(241, 210, 122, 0.48) !important;
   background: linear-gradient(145deg, #181818, #070707) !important;
@@ -193,4 +312,11 @@ body { color: var(--elite-ivory); }
 
 @media (prefers-reduced-motion: reduce) {
   .cc-shell :where(button, a), .cc-brand__mark:after { transition: none !important; animation: none !important; }
+}
+
+@media (max-width: 780px) {
+  .cc-nav__label { display: none; }
+  .cc-launcher-backdrop { padding: 10px; }
+  .cc-launcher { width: 100%; max-height: calc(100vh - 20px); border-radius: 18px; }
+  .cc-launcher__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
