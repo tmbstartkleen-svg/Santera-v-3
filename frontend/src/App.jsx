@@ -19,6 +19,7 @@ import IndustryIntelligencePage from './components/IndustryIntelligencePage'
 import MissionControl from './components/MissionControl'
 import SanteraCopilot from './components/SanteraCopilot'
 import TerritoryMap from './components/TerritoryMap'
+import ActionCenterPage from './components/ActionCenterPage'
 import './ExecutivePlatform.css'
 
 const priorityRank = {
@@ -901,6 +902,7 @@ export default function App() {
 
   const pageTitle = {
     dashboard: 'Executive Command',
+    actions: 'Signal-to-Action Command Center',
     mission: 'Mission Control',
     recalls: 'Recall Intelligence',
     construction: 'Expansion Intelligence',
@@ -956,6 +958,15 @@ export default function App() {
                 onOpenFacility={setSelectedFacility}
                 onOpenSanitationModule={openSanitationModule}
                 onSync={refreshIntelligence}
+              />
+            )}
+
+            {view === 'actions' && (
+              <ActionCenterPage
+                recalls={recalls}
+                projects={projects}
+                onNavigate={setView}
+                onSelectFacility={setSelectedFacility}
               />
             )}
 

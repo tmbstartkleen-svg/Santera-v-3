@@ -106,6 +106,17 @@ Santera now includes D1-backed APIs for the two highest-priority operating areas
 
 Apply `migrations/004_crm_sanitation_records.sql` or `BUILD-18-MIGRATION.sql` to create the new tables. The CRM, Sanitation OS, and Executive Command dashboard hydrate from these APIs and keep browser local storage as a free fallback when D1 is not available.
 
+## Build 19 Signal-to-Action Command Center
+
+Build 19 closes the loop between intelligence and accountable operating work:
+
+- Ranks FDA/USDA recalls, construction opportunities, and sanitation exceptions by source, severity, recency, facility fit, and business value.
+- Creates CRM opportunities, facility assignments, NR/CAPA corrective actions, and calendar visits from one command workspace.
+- Records recommendations, owners, linked downstream records, outcomes, dismissals, and supervisor verification in D1.
+- Preserves browser-local action state when D1 is unavailable without erasing existing work.
+
+The API is available at `/api/action-center`. Apply `migrations/005_action_center.sql` (or `BUILD-19-MIGRATION.sql`) to add `action_signals`, `action_recommendations`, `action_assignments`, and `action_outcomes`.
+
 ## v0.3 automatic database ingestion
 
 Santera now calls `/api/sync` when **Refresh Intelligence** is used and on initial app startup. The sync:
