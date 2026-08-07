@@ -102,7 +102,6 @@ export default function AppShell({
   onRefresh,
   refreshing = false,
   routeCount = 0,
-  facilityCount = 0,
   children,
   rightPanel,
 }) {
@@ -152,30 +151,6 @@ export default function AppShell({
           ))}
         </nav>
 
-        <div className="cc-sidebar__footer">
-          <div className="cc-footer-brand">
-            <div className="cc-footer-brand__icon" aria-hidden="true">
-              <svg
-                width="25"
-                height="25"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M7 17a4 4 0 1 1 1.3-7.8A5.5 5.5 0 0 1 19 11a3.5 3.5 0 0 1-.5 7H7" />
-                <path d="m8 16 2-2 2 2 4-4" />
-              </svg>
-            </div>
-
-            <div className="cc-footer-brand__copy">
-              <strong>Santera</strong>
-              <small>v1.0.0</small>
-            </div>
-          </div>
-        </div>
       </aside>
 
       <div className="cc-main-column">
@@ -211,12 +186,6 @@ export default function AppShell({
 
         <main className="cc-workspace">{children}</main>
 
-        <footer className="cc-statusbar">
-          <span><i className="is-online" /> System operational</span>
-          <span>{facilityCount.toLocaleString()} facilities</span>
-          <span>{routeCount} route stops</span>
-          <span className="cc-statusbar__right">Free + open-source stack</span>
-        </footer>
       </div>
 
       {rightPanel && <aside className="cc-intelligence-panel">{rightPanel}</aside>}

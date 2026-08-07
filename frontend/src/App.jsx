@@ -23,8 +23,6 @@ import ActionCenterPage from './components/ActionCenterPage'
 import SanteraAIWorkstation from './components/SanteraAIWorkstation'
 import PlannerPage from './components/PlannerPage'
 import './ExecutivePlatform.css'
-import './GoldTheme.css'
-import './ExpansionGold.css'
 import './EliteTheme.css'
 
 const priorityRank = {

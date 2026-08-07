@@ -1,4 +1,4 @@
-/* Build 21: one elite visual language across every Santera workspace. */
+/* Build 22: one enforced elite visual language across every Santera workspace. */
 :root {
   --elite-black: #050505;
   --elite-ink: #0b0b0b;
@@ -22,18 +22,15 @@ body { color: var(--elite-ivory); }
 .floating-action-rail { display: none !important; }
 
 /* Typography hierarchy: gold display type, pale body copy, quiet graphite metadata. */
-.cc-workspace :where(h1, h2) {
+.cc-workspace :where(h1, h2, h3, h4, h5, h6, strong, b) {
   color: var(--elite-gold-bright) !important;
   font-family: Georgia, "Times New Roman", serif !important;
   font-weight: 800 !important;
   letter-spacing: -0.025em;
 }
-.cc-workspace :where(h3) {
-  color: #ead9aa !important;
-  font-family: Georgia, "Times New Roman", serif !important;
-  font-weight: 750;
+.cc-shell :where(h1, h2, h3, h4, h5, h6, strong, b) {
+  color: var(--elite-gold-bright) !important;
 }
-.cc-workspace :where(h4, strong) { color: var(--elite-ivory); }
 .cc-workspace :where(p, small, time, dd) { color: var(--elite-silver); }
 .cc-workspace :where(.eyebrow, [class$="-eyebrow"], [class*="__eyebrow"], [class*="-kicker"], [class*="__kicker"]) {
   color: var(--elite-gold) !important;
@@ -127,8 +124,12 @@ body { color: var(--elite-ivory); }
 
 /* Page-specific legacy fragments that previously leaked teal, navy or white surfaces. */
 .action-hero, .action-signal, .action-toolbar, .action-footer-panel,
+.action-metrics article, .action-loop span, .action-data-strip,
+.mission-control__hero, .mission-panel, .mission-control__metrics article,
 .sos-hero, .sos-panel, .sos-metrics article, .sos-nav,
 .crm-hero, .crm-panel, .crm-sales-focus button, .crm-opportunity-metrics article, .crm-kanban__column,
+.crm-hero__stats div, .crm-pipeline article, .crm-contact-grid article, .crm-draft-list article,
+.crm-connections article, .crm-connection-note, .crm-territory-card, .crm-territory-stats div,
 .cal-hero, .cal-agenda, .cal-side, .cal-event, .cal-provider,
 .ic-hero, .ic-card, .ic-guardrails article, .ic-roadmap,
 .industry-hero, .industry-card, .industry-panel, .industry-metrics article,
@@ -137,7 +138,12 @@ body { color: var(--elite-ivory); }
 .relationship-hero, .relationship-panel, .relationship-metrics article,
 .sqf-hero, .sqf-panel, .sqf-metrics article,
 .facility-map-hero, .facility-map-toolbar, .facility-map-opportunities, .facility-map-layers,
-.tm-hero, .tm-panel, .tm-toolbar, .tm-drawer,
+.facility-map-stat, .facility-map-controls, .facility-map-legend, .facility-map-shell,
+.facility-map-list, .facility-map-empty, .facility-map-coverage,
+.tm-hero, .tm-panel, .tm-toolbar, .tm-drawer, .tm-metrics article,
+.route-planner-page .panel, .route-metrics article, .route-facility-row, .route-stop,
+.expansion-hero, .expansion-metrics article, .expansion-sales-strip, .expansion-toolbar,
+.expansion-list, .expansion-card, .expansion-ranking, .expansion-drawer,
 .geocoding-panel, .dashboard-card, .card, .panel {
   border-color: var(--elite-border-gray) !important;
   background: linear-gradient(145deg, #171717, #080808) !important;
@@ -146,7 +152,8 @@ body { color: var(--elite-ivory); }
 .action-score strong, .sos-score strong, .crm-opportunity-metrics strong,
 .cal-metrics strong, .ic-status-block strong, .dg-hero strong,
 .pm-metrics strong, .relationship-metrics strong, .sqf-metrics strong,
-.facility-map-stats strong, .tm-metrics strong {
+.facility-map-stats strong, .tm-metrics strong, .mission-control__metrics strong,
+.route-metrics strong, .expansion-metrics strong, .expansion-ranking strong {
   color: var(--elite-gold-bright) !important;
 }
 
@@ -163,6 +170,7 @@ body { color: var(--elite-ivory); }
 
 /* Shell and brand polish. */
 .cc-shell, .cc-main-column { background-color: var(--elite-black) !important; }
+.cc-main-column { grid-template-rows: auto minmax(0, 1fr) !important; }
 .cc-sidebar { border-color: var(--elite-border-gray); background: linear-gradient(180deg, #101010, #050505) !important; }
 .cc-topbar { border-color: var(--elite-border-gray); background: rgba(8, 8, 8, 0.93) !important; }
 .cc-statusbar { border-color: var(--elite-border-gray); background: #070707 !important; color: #77736b; }
