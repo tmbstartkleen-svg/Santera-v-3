@@ -130,6 +130,10 @@ Build 20 turns Santera into a more approachable company work platform:
 
 Apply `migrations/006_gold_workplace_foundation.sql`. Provider writes remain approval- and connection-dependent: Santera records and ICS work now; Graph, Teams, Planner/To Do, SharePoint/OneDrive, and provider calendar sync activate only after authorized connections are configured.
 
+## Build 21 Elite Theme System
+
+Build 21 replaces fragmented page palettes with one final theme layer loaded after every module stylesheet. Every workspace now shares near-black surfaces, graphite and light-gray accents, gold display typography, consistent tables/forms/tabs, and lift-plus-glow interactions for actionable buttons and links. Gold carries command and priority meaning, while critical states retain a red edge for safety. The former floating letter-action rail is removed from the application and force-hidden by the theme for backward compatibility.
+
 ## v0.3 automatic database ingestion
 
 Santera now calls `/api/sync` when **Refresh Intelligence** is used and on initial app startup. The sync:

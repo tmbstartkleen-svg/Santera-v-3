@@ -1,0 +1,188 @@
+/* Build 21: one elite visual language across every Santera workspace. */
+:root {
+  --elite-black: #050505;
+  --elite-ink: #0b0b0b;
+  --elite-charcoal: #121212;
+  --elite-graphite: #1b1b1b;
+  --elite-graphite-light: #292929;
+  --elite-gold: #d8b55b;
+  --elite-gold-bright: #f1d27a;
+  --elite-gold-deep: #9b7126;
+  --elite-ivory: #f2ede3;
+  --elite-silver: #b7b7b2;
+  --elite-muted: #858581;
+  --elite-border: rgba(216, 181, 91, 0.18);
+  --elite-border-gray: rgba(210, 210, 205, 0.11);
+  --elite-shadow: 0 18px 50px rgba(0, 0, 0, 0.38);
+}
+
+html, body, #root { background: var(--elite-black) !important; }
+body { color: var(--elite-ivory); }
+.cc-workspace { background: transparent; }
+.floating-action-rail { display: none !important; }
+
+/* Typography hierarchy: gold display type, pale body copy, quiet graphite metadata. */
+.cc-workspace :where(h1, h2) {
+  color: var(--elite-gold-bright) !important;
+  font-family: Georgia, "Times New Roman", serif !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.025em;
+}
+.cc-workspace :where(h3) {
+  color: #ead9aa !important;
+  font-family: Georgia, "Times New Roman", serif !important;
+  font-weight: 750;
+}
+.cc-workspace :where(h4, strong) { color: var(--elite-ivory); }
+.cc-workspace :where(p, small, time, dd) { color: var(--elite-silver); }
+.cc-workspace :where(.eyebrow, [class$="-eyebrow"], [class*="__eyebrow"], [class*="-kicker"], [class*="__kicker"]) {
+  color: var(--elite-gold) !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.14em !important;
+  text-transform: uppercase;
+}
+
+/* Shared elite surfaces. Suffix selectors cover old and new modules consistently. */
+.cc-workspace :where(
+  [class$="-hero"], [class*="-hero "], [class*="__hero"],
+  [class$="-panel"], [class*="-panel "], [class*="__panel"],
+  [class$="-card"], [class*="-card "], [class*="__card"],
+  [class$="-toolbar"], [class*="-toolbar "],
+  [class$="-strip"], [class*="-strip "],
+  [class$="-drawer"], [class*="-drawer "],
+  [class$="-side"], [class*="-side "],
+  [class$="-agenda"], [class*="-agenda "]
+) {
+  border-color: var(--elite-border-gray) !important;
+  background: linear-gradient(145deg, rgba(24, 24, 24, 0.97), rgba(8, 8, 8, 0.99)) !important;
+  box-shadow: var(--elite-shadow);
+  color: var(--elite-ivory);
+}
+.cc-workspace :where([class$="-metrics"], [class*="-metrics "]) > :where(article, button, div) {
+  border-color: var(--elite-border) !important;
+  background: linear-gradient(145deg, #171717, #090909) !important;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.27);
+}
+.cc-workspace :where([class$="-metrics"], [class*="-metrics "]) strong {
+  color: var(--elite-gold-bright) !important;
+  font-weight: 900;
+}
+
+/* Tables, records, forms, tabs and empty states. */
+.cc-workspace :where(table, thead, tbody, tr, th, td) { border-color: var(--elite-border-gray) !important; }
+.cc-workspace :where(th) { color: var(--elite-gold) !important; background: #111 !important; }
+.cc-workspace :where(td) { color: #d3d0c8; background: rgba(14, 14, 14, 0.78); }
+.cc-workspace :where(input, select, textarea) {
+  border-color: rgba(210, 210, 205, 0.15) !important;
+  background: #0b0b0b !important;
+  color: var(--elite-ivory) !important;
+  box-shadow: none !important;
+}
+.cc-workspace :where(input, select, textarea):focus {
+  border-color: rgba(241, 210, 122, 0.58) !important;
+  box-shadow: 0 0 0 3px rgba(216, 181, 91, 0.09) !important;
+  outline: none;
+}
+.cc-workspace :where([class$="-tabs"], [class*="-tabs "]) {
+  border-color: var(--elite-border-gray) !important;
+  background: #0a0a0a !important;
+}
+.cc-workspace :where([class$="-tabs"], [class*="-tabs "]) button {
+  color: #aaa59a !important;
+  background: transparent !important;
+}
+.cc-workspace :where([class$="-tabs"], [class*="-tabs "]) button:is(.active, .is-active, [aria-pressed="true"]) {
+  color: var(--elite-gold-bright) !important;
+  border-color: var(--elite-gold) !important;
+  background: rgba(216, 181, 91, 0.09) !important;
+  box-shadow: inset 0 -2px var(--elite-gold);
+}
+
+/* Every actionable control lifts; major commands also receive a restrained gold glow. */
+.cc-shell :where(button, a) {
+  transition: transform 170ms ease, box-shadow 170ms ease, border-color 170ms ease, background 170ms ease, color 170ms ease;
+}
+.cc-shell :where(button:not(:disabled), a[href]):hover {
+  transform: translateY(-3px);
+  border-color: rgba(241, 210, 122, 0.5) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36), 0 0 18px rgba(216, 181, 91, 0.1);
+}
+.cc-shell :where(button:not(:disabled), a[href]):active { transform: translateY(-1px) scale(0.99); }
+.cc-workspace :where(button) {
+  border-color: rgba(216, 181, 91, 0.22);
+  background: linear-gradient(145deg, #1a1a1a, #0c0c0c) !important;
+  color: #e5d4a8 !important;
+}
+.cc-workspace a { color: var(--elite-gold-bright); }
+.cc-workspace :where(
+  .primary, .primary-button, [class$="-primary"], [class*="-primary "],
+  .cc-refresh, .crm-primary, .sos-primary, .ecc-action--primary
+) {
+  border-color: rgba(241, 210, 122, 0.5) !important;
+  background: linear-gradient(135deg, #f0d17a, #aa7c2b) !important;
+  color: #151006 !important;
+  font-weight: 900 !important;
+  box-shadow: 0 9px 24px rgba(176, 129, 39, 0.18);
+}
+
+/* Page-specific legacy fragments that previously leaked teal, navy or white surfaces. */
+.action-hero, .action-signal, .action-toolbar, .action-footer-panel,
+.sos-hero, .sos-panel, .sos-metrics article, .sos-nav,
+.crm-hero, .crm-panel, .crm-sales-focus button, .crm-opportunity-metrics article, .crm-kanban__column,
+.cal-hero, .cal-agenda, .cal-side, .cal-event, .cal-provider,
+.ic-hero, .ic-card, .ic-guardrails article, .ic-roadmap,
+.industry-hero, .industry-card, .industry-panel, .industry-metrics article,
+.dg-hero, .dg-panel, .dg-section, .dg-license, .dg-audit,
+.pm-hero, .pm-panel, .pm-metrics article,
+.relationship-hero, .relationship-panel, .relationship-metrics article,
+.sqf-hero, .sqf-panel, .sqf-metrics article,
+.facility-map-hero, .facility-map-toolbar, .facility-map-opportunities, .facility-map-layers,
+.tm-hero, .tm-panel, .tm-toolbar, .tm-drawer,
+.geocoding-panel, .dashboard-card, .card, .panel {
+  border-color: var(--elite-border-gray) !important;
+  background: linear-gradient(145deg, #171717, #080808) !important;
+  color: var(--elite-ivory) !important;
+}
+.action-score strong, .sos-score strong, .crm-opportunity-metrics strong,
+.cal-metrics strong, .ic-status-block strong, .dg-hero strong,
+.pm-metrics strong, .relationship-metrics strong, .sqf-metrics strong,
+.facility-map-stats strong, .tm-metrics strong {
+  color: var(--elite-gold-bright) !important;
+}
+
+/* Gold is the importance language; critical still receives an unmistakable red edge. */
+.cc-workspace :where([class*="critical"], [class*="priority-high"], [class*="is-high"]) {
+  font-weight: 900 !important;
+}
+.cc-workspace :where([class*="critical"], [class*="is-critical"]) {
+  border-color: rgba(232, 91, 82, 0.48) !important;
+}
+.cc-workspace :where([class*="priority-high"], [class*="is-high"], [class*="warning"]) {
+  border-color: rgba(241, 210, 122, 0.42) !important;
+}
+
+/* Shell and brand polish. */
+.cc-shell, .cc-main-column { background-color: var(--elite-black) !important; }
+.cc-sidebar { border-color: var(--elite-border-gray); background: linear-gradient(180deg, #101010, #050505) !important; }
+.cc-topbar { border-color: var(--elite-border-gray); background: rgba(8, 8, 8, 0.93) !important; }
+.cc-statusbar { border-color: var(--elite-border-gray); background: #070707 !important; color: #77736b; }
+.cc-brand__copy strong { color: var(--elite-gold-bright) !important; }
+.cc-brand__mark { box-shadow: 0 0 28px rgba(216, 181, 91, 0.26), inset 0 0 12px rgba(255, 255, 255, 0.2) !important; }
+.cc-nav button:hover { transform: translateX(3px); }
+.cc-nav button.is-active { color: var(--elite-gold-bright) !important; }
+.santera-copilot-launcher {
+  border-color: rgba(241, 210, 122, 0.48) !important;
+  background: linear-gradient(145deg, #181818, #070707) !important;
+  color: var(--elite-gold-bright) !important;
+}
+
+/* Facility 360 had a light legacy layer; bring it into the same executive system. */
+.facility-workspace.f360 { background: #080808 !important; color: var(--elite-ivory) !important; }
+.f360-header, .f360-command, .f360-tabs, .f360-content { border-color: var(--elite-border-gray) !important; background: #090909 !important; }
+.f360-panel, .f360-metric { border-color: var(--elite-border-gray) !important; background: linear-gradient(145deg, #171717, #0a0a0a) !important; color: var(--elite-ivory) !important; }
+.f360-panel :where(p, span, small), .f360-metric :where(span, small) { color: var(--elite-silver) !important; }
+.f360-panel h3, .f360-metric strong, .f360-score strong { color: var(--elite-gold-bright) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-shell :where(button, a), .cc-brand__mark:after { transition: none !important; animation: none !important; }
+}
