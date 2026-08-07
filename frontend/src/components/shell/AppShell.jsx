@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import './AppShell.css'
 
 const NAV_ITEMS = [
-  ['dashboard', 'Exec Command', 'home'],
+  ['dashboard', 'Today', 'home'],
   ['actions', 'Action Center', 'bolt'],
   ['ai', 'Santera AI', 'spark'],
   ['planner', 'Planner', 'checklist'],

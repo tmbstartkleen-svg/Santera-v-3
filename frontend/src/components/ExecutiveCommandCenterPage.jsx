@@ -4,6 +4,7 @@ import {
   shouldUseServerList,
   shouldUseServerRecords,
 } from '../lib/operatingData'
+import { isImportantProject, isImportantRecall } from '../lib/todayBriefing'
 
 const PRIORITY_SCORE = { Critical: 100, High: 82, Medium: 60, Low: 35 }
 
@@ -523,6 +524,32 @@ export default function ExecutiveCommandCenterPage({
     }
   })
   const sanitationRecordCount = sanitationModuleCards.reduce((sum, item) => sum + item.value, 0)
+  const openSanitationCount = sanitationModuleCards.reduce((sum, item) => sum + item.openItems, 0)
+  const dueRelationshipCount = relationships.filter(item => item.nextFollowUp && new Date(item.nextFollowUp) <= new Date()).length
+  const importantRecalls = sortNewest(recalls.filter(item => isImportantRecall(item)))
+  const importantProjects = sortNewest(projects.filter(item => isImportantProject(item)))
+  const priorityCards = [
+    sourceErrors.length ? {
+      id: 'source-warning', tone: 'critical', label: 'SOURCE ATTENTION', value: sourceErrors.length,
+      title: 'A live intelligence source needs review', detail: sourceErrors[0], action: 'Retry source sync', onOpen: onSync,
+    } : null,
+    importantRecalls.length ? {
+      id: 'priority-recalls', tone: 'critical', label: 'RECALL INTELLIGENCE', value: importantRecalls.length,
+      title: `${importantRecalls[0].firm || 'Food manufacturer'} requires review`, detail: importantRecalls[0].reason || importantRecalls[0].product || 'High-priority official recall signal', action: 'Review recalls', onOpen: () => onNavigate?.('recalls'),
+    } : null,
+    openSanitationCount ? {
+      id: 'sanitation-open', tone: 'warning', label: 'SANITATION CONTROL', value: openSanitationCount,
+      title: 'Sanitation records remain open', detail: 'Environmental, ATP, APC, MSS, SSOP, or LOTO records require completion or verification.', action: 'Open Sanitation OS', onOpen: () => onOpenSanitationModule?.('command'),
+    } : null,
+    dueRelationshipCount ? {
+      id: 'follow-ups-due', tone: 'warning', label: 'RELATIONSHIP WORK', value: dueRelationshipCount,
+      title: 'Customer or prospect follow-ups are due', detail: 'Relationship actions scheduled for today or earlier should be reviewed and assigned.', action: 'Open CRM reporting', onOpen: () => onNavigate?.('crm'),
+    } : null,
+    importantProjects.length ? {
+      id: 'priority-growth', tone: 'opportunity', label: 'GROWTH SIGNAL', value: importantProjects.length,
+      title: importantProjects[0].title || 'High-priority construction opportunity', detail: importantProjects[0].description || importantProjects[0].stage || 'A recent expansion or construction signal is ready for qualification.', action: 'Review expansion intelligence', onOpen: () => onNavigate?.('construction'),
+    } : null,
+  ].filter(Boolean)
   const showSanitationCommand = ['daily', 'full', 'sanitation'].includes(dashboardMode)
   const showSalesCommand = ['daily', 'full', 'sales'].includes(dashboardMode)
   const showRecallCommand = ['daily', 'full', 'recalls'].includes(dashboardMode)
@@ -565,11 +592,35 @@ export default function ExecutiveCommandCenterPage({
 
   return (
     <div className="executive-command-center">
-      <section className="ecc-daily-brief" aria-label="Daily food news opening">
+      {priorityCards.length > 0 && (
+        <section className="ecc-today-brief" aria-label="Important items for today">
+          <header className="ecc-today-brief__header">
+            <div>
+              <p className="ecc-eyebrow">TODAY · {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase()}</p>
+              <h2>Start with what needs attention.</h2>
+              <span>Verified operating, food-safety, customer, and growth signals ranked before general intelligence.</span>
+            </div>
+            <aside><strong>{priorityCards.reduce((sum, item) => sum + Number(item.value || 0), 0)}</strong><span>items requiring review</span></aside>
+          </header>
+          <div className="ecc-today-grid">
+            {priorityCards.map(card => (
+              <button className={`ecc-today-card is-${card.tone}`} key={card.id} type="button" onClick={card.onOpen}>
+                <span>{card.label}</span>
+                <strong>{card.value}</strong>
+                <h3>{card.title}</h3>
+                <p>{card.detail}</p>
+                <em>{card.action} →</em>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className={`ecc-daily-brief ${priorityCards.length ? '' : 'is-opening'}`} aria-label="Daily food news opening">
         <div className="ecc-daily-brief__header">
           <div>
-            <p className="ecc-eyebrow">TODAY'S FOOD INTELLIGENCE</p>
-            <h2>Daily food news, safety signals, recalls, manufacturing movement, and sanitation context.</h2>
+            <p className="ecc-eyebrow">FOOD INDUSTRY BRIEFING</p>
+            <h2>{priorityCards.length ? 'Continue with today’s food-industry intelligence.' : 'No urgent operating items. Start with today’s food-industry intelligence.'}</h2>
             <span>
               Live public RSS results from the last 24 hours. Open the source for the full article and verification.
             </span>

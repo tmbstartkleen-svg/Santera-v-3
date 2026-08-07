@@ -877,7 +877,7 @@ export default function App() {
   }, [])
 
   const pageTitle = {
-    dashboard: 'Executive Command',
+    dashboard: 'Today',
     actions: 'Signal-to-Action Command Center',
     ai: 'Santera AI Workstation',
     planner: 'Company Planner',
