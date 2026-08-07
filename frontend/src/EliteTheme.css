@@ -1,4 +1,4 @@
-/* Build 23: editorial black-and-gold Santera OS with unified reporting chrome. */
+/* Build 24: editorial black-and-gold Santera OS with unified executive reporting. */
 :root {
   --elite-black: #050505;
   --elite-ink: #0b0b0b;
@@ -229,6 +229,60 @@ body { color: var(--elite-ivory); }
   color: var(--elite-gold-bright) !important;
 }
 
+/* Executive command follows the same editorial + reporting hierarchy as CRM. */
+#root .cc-workspace .executive-command-center { max-width: 1580px; }
+#root .cc-workspace .executive-command-center > .ecc-hero { order: -100; }
+#root .cc-workspace .executive-command-center > .ecc-mode-switcher { order: -90; }
+#root .cc-workspace .executive-command-center > .ecc-source-strip { order: -80; }
+#root .cc-workspace .executive-command-center > .ecc-growth-pillars { order: -70; }
+#root .cc-workspace .executive-command-center > .ecc-ai-strip { order: -60; }
+#root .cc-workspace .executive-command-center > .ecc-lens-tabs { order: -50; }
+#root .cc-workspace .executive-command-center > .ecc-metrics { order: -40; }
+#root .cc-workspace .executive-command-center > .ecc-grid--primary { order: -30; }
+#root .cc-workspace .executive-command-center > .ecc-sanitation-command { order: -20; }
+#root .cc-workspace .executive-command-center > .ecc-source-alert { order: -10; }
+#root .cc-workspace .executive-command-center > .ecc-daily-brief { order: 20; }
+#root .cc-workspace :where(
+  .ecc-daily-brief, .ecc-hero, .ecc-source-strip button, .ecc-metrics button,
+  .ecc-panel, .ecc-growth-pillars, .ecc-sanitation-command, .ecc-source-alert,
+  .ecc-news-list article, .ecc-news-summary, .ecc-command-tile,
+  .ecc-sanitation-command__grid button, .ecc-growth-pillars__grid button,
+  .ecc-ai-strip article, .ecc-mode-switcher
+) {
+  border-color: var(--elite-border-gray) !important;
+  border-radius: 4px !important;
+  background: linear-gradient(145deg, #181818, #080808) !important;
+  color: var(--elite-ivory) !important;
+  box-shadow: 0 16px 46px rgba(0,0,0,.29) !important;
+}
+#root .cc-workspace .ecc-hero {
+  min-height: 370px;
+  align-items: center;
+  background: radial-gradient(circle at 88% 12%, rgba(216,181,91,.15), transparent 31%), linear-gradient(135deg,#1a1812,#070707 66%) !important;
+}
+#root .cc-workspace .ecc-hero::before { background: linear-gradient(90deg, var(--elite-gold-bright), transparent) !important; }
+#root .cc-workspace .ecc-mode-switcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 12px 14px 12px 20px;
+}
+#root .cc-workspace .ecc-mode-switcher > div:first-child { display: grid; gap: 4px; }
+#root .cc-workspace .ecc-mode-switcher > div:first-child span { color: var(--elite-gold); font-size: .61rem; font-weight: 900; letter-spacing: .16em; }
+#root .cc-workspace .ecc-mode-switcher > div:first-child strong { font-size: .8rem; }
+#root .cc-workspace .ecc-dashboard-selector { border-color: var(--elite-border-gray) !important; border-radius: 999px !important; background: #060606 !important; }
+#root .cc-workspace .ecc-dashboard-selector button { border-radius: 999px !important; background: transparent !important; color: #918b80 !important; }
+#root .cc-workspace .ecc-dashboard-selector button.is-active { border-color: var(--elite-gold) !important; background: var(--elite-gold) !important; color: #110d06 !important; }
+#root .cc-workspace :where(.ecc-source-strip button, .ecc-metrics button, .ecc-growth-pillars__grid button) { position: relative; overflow: hidden; }
+#root .cc-workspace :where(.ecc-source-strip button, .ecc-metrics button, .ecc-growth-pillars__grid button)::before { content: ""; position: absolute; top: 0; left: 0; width: 36px; height: 2px; background: var(--elite-gold); }
+#root .cc-workspace :where(.ecc-news-list span, .ecc-signal-type span, .ecc-rank, .ecc-score) { border-color: var(--elite-border) !important; background: rgba(216,181,91,.1) !important; color: var(--elite-gold-bright) !important; }
+#root .cc-workspace :where(.ecc-source-bars i, .ecc-forecast-ring::before) { background: linear-gradient(90deg,var(--elite-gold-deep),var(--elite-gold-bright)) !important; }
+#root .cc-workspace .ecc-forecast-ring { background: conic-gradient(var(--elite-gold-bright) calc(var(--forecast) * 1%), #26221a 0) !important; }
+#root .cc-workspace .ecc-forecast-ring div { background: #090909 !important; }
+#root .cc-workspace .ecc-ai-strip { border-color: var(--elite-border-gray) !important; background: #090909 !important; }
+#root .cc-workspace .ecc-action--primary { border-color: var(--elite-gold-bright) !important; background: linear-gradient(135deg,var(--elite-gold-bright),var(--elite-gold-deep)) !important; color: #110d06 !important; }
+
 /* Shell and brand polish. */
 .cc-shell, .cc-main-column { background-color: var(--elite-black) !important; }
 .cc-main-column { grid-template-rows: auto minmax(0, 1fr) !important; }
@@ -364,4 +418,6 @@ body { color: var(--elite-ivory); }
   .cc-launcher-backdrop { padding: 10px; }
   .cc-launcher { width: 100%; max-height: calc(100vh - 20px); border-radius: 18px; }
   .cc-launcher__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #root .cc-workspace .ecc-mode-switcher { align-items: flex-start; flex-direction: column; }
+  #root .cc-workspace .ecc-dashboard-selector { width: 100%; max-width: 100%; justify-content: flex-start; overflow-x: auto; flex-wrap: nowrap; }
 }

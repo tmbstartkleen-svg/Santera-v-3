@@ -23,15 +23,6 @@ const FILTERS = [
   ['crm', 'Sales CRM'],
 ]
 
-const WORKSPACE_LAUNCHER = [
-  ['AI', 'Santera AI', 'Shared company work intelligence', 'ai'],
-  ['AC', 'Action Center', 'Prioritized signals and verified action', 'actions'],
-  ['PL', 'Planner', 'Delegate tasks, reminders, and work', 'planner'],
-  ['SO', 'Sanitation OS', 'Facility execution and compliance', 'automation'],
-  ['CR', 'CRM', 'Territory pipeline and outreach', 'crm'],
-  ['CA', 'Calendar', 'Visits, tasks, and provider-ready events', 'calendar'],
-]
-
 const SANITATION_MODULES = [
   {
     id: 'environmental',
@@ -584,21 +575,6 @@ export default function ExecutiveCommandCenterPage({
             </span>
           </div>
 
-          <div className="ecc-dashboard-selector" aria-label="Dashboard focus">
-            {DASHBOARD_MODES.map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={dashboardMode === id ? 'is-active' : ''}
-                onClick={() => {
-                  setDashboardMode(id)
-                  setLens(modeLens[id] || 'all')
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
         </div>
 
         <div className="ecc-news-layout">
@@ -639,6 +615,25 @@ export default function ExecutiveCommandCenterPage({
           </aside>
         </div>
       </section>
+
+      <nav className="ecc-mode-switcher" aria-label="Executive dashboard view">
+        <div><span>EXECUTIVE VIEW</span><strong>Choose the operating lens</strong></div>
+        <div className="ecc-dashboard-selector">
+          {DASHBOARD_MODES.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={dashboardMode === id ? 'is-active' : ''}
+              onClick={() => {
+                setDashboardMode(id)
+                setLens(modeLens[id] || 'all')
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </nav>
 
       <section className="ecc-hero">
         <div className="ecc-hero__copy">
@@ -744,20 +739,6 @@ export default function ExecutiveCommandCenterPage({
         </button>
       </section>
 
-      <section aria-label="Workspace launcher">
-        <header className="ecc-launcher-heading">
-          <div><p className="ecc-eyebrow">WORKSPACE LAUNCHER</p><h3>Start with the job—not the menu.</h3></div>
-          <span>The sidebar remains available for the full platform.</span>
-        </header>
-        <div className="ecc-workspace-launcher">
-          {WORKSPACE_LAUNCHER.map(([mark, title, detail, view]) => (
-            <button key={view} type="button" onClick={() => onNavigate?.(view)}>
-              <b>{mark}</b><strong>{title}</strong><small>{detail}</small>
-            </button>
-          ))}
-        </div>
-      </section>
-
       {sourceErrors.length > 0 && (
         <div className="ecc-source-alert">
           <strong>Source warning</strong>
@@ -836,7 +817,7 @@ export default function ExecutiveCommandCenterPage({
               <p className="ecc-eyebrow">CRM FORECAST</p>
               <h3>Pipeline from saved opportunities</h3>
             </div>
-            <button type="button" onClick={() => onNavigate?.('crm')}>Open CRM</button>
+            <button type="button" onClick={() => onNavigate?.('crm')}>Open CRM reporting</button>
           </header>
 
           <div className="ecc-forecast-ring" style={{ '--forecast': forecast }}>
