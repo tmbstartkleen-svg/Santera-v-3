@@ -1,0 +1,56 @@
+.crm-report { display: grid; gap: 16px; }
+.crm-report__masthead { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; padding: 28px 30px; border: 1px solid rgba(216,181,91,.18); border-radius: 4px; background: radial-gradient(circle at 92% 8%,rgba(216,181,91,.11),transparent 31%),linear-gradient(135deg,#181713,#090909 68%); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+.crm-report__masthead h3 { margin: 5px 0 8px; font-size: clamp(1.8rem,3vw,3rem); line-height: 1; }
+.crm-report__masthead > div:first-child > p:last-child { max-width: 720px; margin: 0; color: #a9a397; line-height: 1.6; }
+.crm-report__controls { display: flex; gap: 6px; padding: 5px; border: 1px solid rgba(216,181,91,.14); border-radius: 999px; background: rgba(0,0,0,.34); }
+.crm-report__controls button { min-height: 34px; padding: 0 12px; border: 0!important; border-radius: 999px; background: transparent!important; color: #8f897e!important; font-size: .72rem; font-weight: 800; white-space: nowrap; }
+.crm-report__controls button.is-active { background: #d8b55b!important; color: #100d07!important; box-shadow: 0 5px 16px rgba(216,181,91,.16); }
+.crm-report__kpis { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; }
+.crm-report__kpis article { position: relative; min-height: 132px; display: grid; align-content: center; padding: 20px; overflow: hidden; border: 1px solid rgba(216,181,91,.12); border-radius: 3px; background: linear-gradient(145deg,#171717,#0a0a0a); }
+.crm-report__kpis article::before { content: ''; position: absolute; top: 0; left: 0; width: 42px; height: 2px; background: #d8b55b; }
+.crm-report__kpis span,.crm-report__kpis small { color: #8f8a80; }
+.crm-report__kpis span { font-size: .65rem; font-weight: 900; letter-spacing: .11em; text-transform: uppercase; }
+.crm-report__kpis strong { margin: 8px 0 5px; font-size: clamp(1.25rem,2vw,2rem); line-height: 1; }
+.crm-report__kpis small { font-size: .7rem; line-height: 1.35; }
+.crm-report__layout { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 12px; }
+.crm-report-card { min-width: 0; padding: 22px; border: 1px solid rgba(216,181,91,.12); border-radius: 4px; background: linear-gradient(145deg,#161616,#090909); box-shadow: 0 16px 45px rgba(0,0,0,.25); }
+.crm-report-card--wide { grid-column: span 8; }
+.crm-report-card--funnel { grid-column: span 4; }
+.crm-report-card--territory { grid-column: span 5; }
+.crm-report-card--owners { grid-column: span 7; }
+.crm-report-card--activity { grid-column: 1/-1; }
+.crm-report-card > header { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid rgba(216,181,91,.1); }
+.crm-report-card > header span { color: #a98942; font-size: .61rem; font-weight: 900; letter-spacing: .17em; }
+.crm-report-card > header h4 { margin: 5px 0 0; font-size: 1.15rem; }
+.crm-report-card > header button { padding: 8px 11px; border: 1px solid rgba(216,181,91,.22); border-radius: 2px; background: transparent!important; color: #d8b55b!important; font-size: .7rem; font-weight: 900; }
+.crm-report-bars { display: grid; gap: 11px; }
+.crm-report-bar { display: grid; grid-template-columns: 112px minmax(80px,1fr) 88px 25px; align-items: center; gap: 10px; }
+.crm-report-bar > span { color: #b9b4aa; font-size: .7rem; }
+.crm-report-bar > div { height: 7px; overflow: hidden; background: #26231d; }
+.crm-report-bar i { display: block; height: 100%; background: linear-gradient(90deg,#815b19,#efd17b); }
+.crm-report-bar strong { font-size: .72rem; text-align: right; }
+.crm-report-bar small { color: #78736a; text-align: right; }
+.crm-report-funnel { display: grid; justify-items: center; gap: 7px; }
+.crm-report-funnel div { min-width: 45%; display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid rgba(216,181,91,.12); background: linear-gradient(90deg,rgba(216,181,91,.14),rgba(216,181,91,.035)); }
+.crm-report-funnel span { color: #aaa499; font-size: .68rem; }
+.crm-report-funnel strong { font-size: .75rem; }
+.crm-report-ranking { display: grid; }
+.crm-report-ranking > div { display: grid; grid-template-columns: 31px minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(216,181,91,.08); }
+.crm-report-ranking em { color: #7e735d; font-size: .7rem; font-style: normal; }
+.crm-report-ranking span { display: grid; gap: 3px; }
+.crm-report-ranking small { color: #858078; font-size: .67rem; }
+.crm-report-ranking b { font-size: .72rem; }
+.crm-report-table { overflow-x: auto; }
+.crm-report-table > div { min-width: 560px; display: grid; grid-template-columns: minmax(150px,1.5fr) .5fr 1fr 1fr; gap: 12px; padding: 13px 8px; border-bottom: 1px solid rgba(216,181,91,.08); color: #aaa59b; font-size: .73rem; }
+.crm-report-table .crm-report-table__head { color: #776f62; font-size: .61rem; font-weight: 900; letter-spacing: .09em; text-transform: uppercase; }
+.crm-report-table b { text-align: right; }
+.crm-report-activity { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.crm-report-activity button { display: grid; grid-template-columns: 8px minmax(0,1fr) auto; align-items: center; gap: 11px; padding: 13px; border: 1px solid rgba(216,181,91,.09)!important; border-radius: 2px; background: #0d0d0d!important; text-align: left; }
+.crm-report-activity i { width: 6px; height: 6px; border-radius: 50%; background: #d8b55b; box-shadow: 0 0 0 4px rgba(216,181,91,.09); }
+.crm-report-activity span { display: grid; gap: 3px; }
+.crm-report-activity small { color: #817c73; font-size: .66rem; }
+.crm-report-activity b { font-size: .71rem; }
+.crm-report-ranking p,.crm-report-table p,.crm-report-activity p { color: #858078; font-size: .76rem; }
+@media(max-width:1100px){.crm-report__kpis{grid-template-columns:repeat(3,1fr)}.crm-report-card--wide,.crm-report-card--funnel,.crm-report-card--territory,.crm-report-card--owners{grid-column:1/-1}.crm-report-activity{grid-template-columns:1fr 1fr}}
+@media(max-width:720px){.crm-report__masthead{align-items:flex-start;flex-direction:column;padding:22px}.crm-report__controls{max-width:100%;overflow:auto}.crm-report__kpis{grid-template-columns:1fr 1fr}.crm-report-activity{grid-template-columns:1fr}.crm-report-bar{grid-template-columns:86px minmax(60px,1fr) 78px}.crm-report-bar small{display:none}}
+@media(max-width:480px){.crm-report__kpis{grid-template-columns:1fr}.crm-report-card{padding:17px}}

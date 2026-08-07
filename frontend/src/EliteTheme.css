@@ -1,4 +1,4 @@
-/* Build 22: one enforced elite visual language across every Santera workspace. */
+/* Build 23: editorial black-and-gold Santera OS with unified reporting chrome. */
 :root {
   --elite-black: #050505;
   --elite-ink: #0b0b0b;
@@ -22,11 +22,16 @@ body { color: var(--elite-ivory); }
 .floating-action-rail { display: none !important; }
 
 /* Typography hierarchy: gold display type, pale body copy, quiet graphite metadata. */
-.cc-workspace :where(h1, h2, h3, h4, h5, h6, strong, b) {
+.cc-workspace :where(h1, h2, h3, h4, h5, h6) {
   color: var(--elite-gold-bright) !important;
   font-family: Georgia, "Times New Roman", serif !important;
   font-weight: 800 !important;
   letter-spacing: -0.025em;
+}
+.cc-workspace :where(strong, b) {
+  color: var(--elite-gold-bright) !important;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  font-weight: 850 !important;
 }
 .cc-shell :where(h1, h2, h3, h4, h5, h6, strong, b) {
   color: var(--elite-gold-bright) !important;
@@ -51,6 +56,7 @@ body { color: var(--elite-ivory); }
   [class$="-agenda"], [class*="-agenda "]
 ) {
   border-color: var(--elite-border-gray) !important;
+  border-radius: 4px !important;
   background: linear-gradient(145deg, rgba(24, 24, 24, 0.97), rgba(8, 8, 8, 0.99)) !important;
   box-shadow: var(--elite-shadow);
   color: var(--elite-ivory);
@@ -107,6 +113,7 @@ body { color: var(--elite-ivory); }
 .cc-shell :where(button:not(:disabled), a[href]):active { transform: translateY(-1px) scale(0.99); }
 .cc-workspace :where(button) {
   border-color: rgba(216, 181, 91, 0.22);
+  border-radius: 4px !important;
   background: linear-gradient(145deg, #1a1a1a, #0c0c0c) !important;
   color: #e5d4a8 !important;
 }
@@ -196,6 +203,7 @@ body { color: var(--elite-ivory); }
   .dg-hero, .dg-license, .dg-section, .dg-panel, .dg-check, .dg-audit-row
 ) {
   border-color: var(--elite-border-gray) !important;
+  border-radius: 4px !important;
   background: linear-gradient(145deg, #181818, #080808) !important;
   color: var(--elite-ivory) !important;
   box-shadow: 0 14px 38px rgba(0, 0, 0, 0.3) !important;
@@ -224,8 +232,40 @@ body { color: var(--elite-ivory); }
 /* Shell and brand polish. */
 .cc-shell, .cc-main-column { background-color: var(--elite-black) !important; }
 .cc-main-column { grid-template-rows: auto minmax(0, 1fr) !important; }
-.cc-sidebar { border-color: var(--elite-border-gray); background: linear-gradient(180deg, #101010, #050505) !important; }
-.cc-topbar { border-color: var(--elite-border-gray); background: rgba(8, 8, 8, 0.93) !important; }
+.cc-shell { background: radial-gradient(circle at 72% -10%, rgba(216,181,91,.065), transparent 31%), #050505 !important; }
+.cc-sidebar { border-color: var(--elite-border-gray); background: linear-gradient(180deg, #0e0e0d, #050505) !important; box-shadow: 18px 0 60px rgba(0,0,0,.22) !important; }
+.cc-topbar { min-height: 76px !important; border-color: var(--elite-border-gray); background: rgba(7, 7, 7, 0.91) !important; backdrop-filter: blur(22px) saturate(120%); }
+.cc-brand { min-height: 76px !important; }
+.cc-workspace { padding: clamp(18px, 2.2vw, 34px) !important; }
+.cc-workspace > * { animation: elite-rise 420ms cubic-bezier(.2,.75,.25,1) both; }
+.cc-workspace :where(
+  .action-hero, .mission-control__hero, .sos-hero, .crm-hero, .cal-hero, .ic-hero,
+  .industry-hero, .dg-hero, .pm-hero, .facility-map-hero, .tm-header, .expansion-hero,
+  .collab-hero
+) {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(28px, 4vw, 54px) !important;
+  border-radius: 4px !important;
+}
+.cc-workspace :where(
+  .action-hero, .mission-control__hero, .sos-hero, .crm-hero, .cal-hero, .ic-hero,
+  .industry-hero, .dg-hero, .pm-hero, .facility-map-hero, .tm-header, .expansion-hero,
+  .collab-hero
+)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: clamp(28px, 4vw, 54px);
+  width: 72px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--elite-gold-bright), transparent);
+}
+.cc-workspace :where(
+  .action-hero, .mission-control__hero, .sos-hero, .crm-hero, .cal-hero, .ic-hero,
+  .industry-hero, .dg-hero, .pm-hero, .facility-map-hero, .tm-header, .expansion-hero,
+  .collab-hero
+) h2 { max-width: 920px; font-size: clamp(2rem, 3.4vw, 4rem) !important; line-height: .98 !important; }
 .cc-statusbar { border-color: var(--elite-border-gray); background: #070707 !important; color: #77736b; }
 .cc-brand__copy strong { color: var(--elite-gold-bright) !important; }
 .cc-brand__mark { box-shadow: 0 0 28px rgba(216, 181, 91, 0.26), inset 0 0 12px rgba(255, 255, 255, 0.2) !important; }
@@ -312,6 +352,11 @@ body { color: var(--elite-ivory); }
 
 @media (prefers-reduced-motion: reduce) {
   .cc-shell :where(button, a), .cc-brand__mark:after { transition: none !important; animation: none !important; }
+}
+
+@keyframes elite-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @media (max-width: 780px) {

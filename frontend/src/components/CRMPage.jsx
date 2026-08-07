@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import './CRMPage.css'
 import './CRMOpportunityEngine.css'
+import './CRMReport.css'
 import { buildTerritorySummaries } from '../lib/territoryIntelligence'
 import { shouldUseServerList } from '../lib/operatingData'
 
@@ -26,8 +27,130 @@ async function fetchJSON(url, options) {
 function money(value) { return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(value || 0)) }
 function StatusPill({ children, tone = 'neutral' }) { return <span className={`crm-status crm-status--${tone}`}>{children}</span> }
 
+function CRMReportDashboard({ opportunities, contacts, territorySummaries, onOpenPipeline }) {
+  const [period, setPeriod] = useState('all')
+  const report = useMemo(() => {
+    const days = period === 'all' ? null : Number(period)
+    const cutoff = days ? Date.now() - days * 86400000 : 0
+    const scoped = opportunities.filter(item => {
+      if (!cutoff) return true
+      const timestamp = Date.parse(item.lastActivity || item.createdAt || '')
+      return Number.isFinite(timestamp) && timestamp >= cutoff
+    })
+    const stageRows = STAGES.map(stage => {
+      const items = scoped.filter(item => item.stage === stage)
+      const value = items.reduce((sum, item) => sum + Number(item.annualValue || 0), 0)
+      return { stage, count: items.length, value, weighted: items.reduce((sum, item) => sum + Number(item.annualValue || 0) * Number(item.probability || 0) / 100, 0) }
+    })
+    const ownerMap = new Map()
+    scoped.forEach(item => {
+      const owner = item.owner || 'Unassigned'
+      const current = ownerMap.get(owner) || { owner, deals: 0, pipeline: 0, weighted: 0 }
+      current.deals += 1
+      current.pipeline += Number(item.annualValue || 0)
+      current.weighted += Number(item.annualValue || 0) * Number(item.probability || 0) / 100
+      ownerMap.set(owner, current)
+    })
+    const pipeline = stageRows.reduce((sum, item) => sum + item.value, 0)
+    const weighted = stageRows.reduce((sum, item) => sum + item.weighted, 0)
+    const won = scoped.filter(item => ['Awarded', 'Implementation', 'Active Customer'].includes(item.stage))
+    const awarded = won.reduce((sum, item) => sum + Number(item.annualValue || 0), 0)
+    const verifiedContacts = contacts.filter(item => Number(item.confidence || 0) >= 85).length
+    return {
+      scoped,
+      stageRows,
+      owners: [...ownerMap.values()].sort((a, b) => b.weighted - a.weighted),
+      pipeline,
+      weighted,
+      awarded,
+      winRate: scoped.length ? Math.round((won.length / scoped.length) * 100) : 0,
+      verifiedContacts,
+      maxStageValue: Math.max(...stageRows.map(item => item.value), 1),
+    }
+  }, [contacts, opportunities, period])
+
+  const recent = [...report.scoped].sort((a, b) => Date.parse(b.lastActivity || 0) - Date.parse(a.lastActivity || 0)).slice(0, 6)
+
+  return (
+    <section className="crm-report" aria-label="CRM reporting dashboard">
+      <header className="crm-report__masthead">
+        <div>
+          <p className="crm-eyebrow">REVENUE OPERATIONS · LIVE REPORT</p>
+          <h3>Sales performance overview</h3>
+          <p>One governed view of pipeline health, forecast value, territory opportunity, and team activity.</p>
+        </div>
+        <div className="crm-report__controls" aria-label="Report period">
+          {[['30', '30 days'], ['90', '90 days'], ['365', '12 months'], ['all', 'All time']].map(([value, label]) => (
+            <button className={period === value ? 'is-active' : ''} key={value} type="button" onClick={() => setPeriod(value)}>{label}</button>
+          ))}
+        </div>
+      </header>
+
+      <div className="crm-report__kpis">
+        <article><span>Open pipeline</span><strong>{money(report.pipeline)}</strong><small>{report.scoped.length} tracked opportunities</small></article>
+        <article><span>Weighted forecast</span><strong>{money(report.weighted)}</strong><small>Probability-adjusted revenue</small></article>
+        <article><span>Awarded revenue</span><strong>{money(report.awarded)}</strong><small>Awarded through active customer</small></article>
+        <article><span>Conversion rate</span><strong>{report.winRate}%</strong><small>Pipeline reaching awarded status</small></article>
+        <article><span>Verified contacts</span><strong>{report.verifiedContacts}</strong><small>{contacts.length} total decision-maker records</small></article>
+      </div>
+
+      <div className="crm-report__layout">
+        <article className="crm-report-card crm-report-card--wide">
+          <header><div><span>FORECAST</span><h4>Pipeline value by stage</h4></div><button type="button" onClick={onOpenPipeline}>Open pipeline</button></header>
+          <div className="crm-report-bars">
+            {report.stageRows.map(item => (
+              <div className="crm-report-bar" key={item.stage}>
+                <span>{item.stage}</span>
+                <div><i style={{ width: `${Math.max(item.value ? 5 : 0, (item.value / report.maxStageValue) * 100)}%` }} /></div>
+                <strong>{money(item.value)}</strong>
+                <small>{item.count}</small>
+              </div>
+            ))}
+          </div>
+        </article>
+
+        <article className="crm-report-card crm-report-card--funnel">
+          <header><div><span>FUNNEL</span><h4>Deal progression</h4></div></header>
+          <div className="crm-report-funnel">
+            {report.stageRows.slice(0, 6).map((item, index) => (
+              <div key={item.stage} style={{ width: `${100 - index * 9}%` }}><span>{item.stage}</span><strong>{item.count}</strong></div>
+            ))}
+          </div>
+        </article>
+
+        <article className="crm-report-card crm-report-card--territory">
+          <header><div><span>TERRITORIES</span><h4>Highest opportunity markets</h4></div></header>
+          <div className="crm-report-ranking">
+            {territorySummaries.slice(0, 6).map((territory, index) => (
+              <div key={territory.state}><em>{String(index + 1).padStart(2, '0')}</em><span><strong>{territory.state}</strong><small>{territory.facilities.length} facilities · {territory.recalls.length} recalls</small></span><b>{money(territory.weightedPipeline)}</b></div>
+            ))}
+            {!territorySummaries.length && <p>No territory records are available yet.</p>}
+          </div>
+        </article>
+
+        <article className="crm-report-card crm-report-card--owners">
+          <header><div><span>OWNERSHIP</span><h4>Pipeline by owner</h4></div></header>
+          <div className="crm-report-table">
+            <div className="crm-report-table__head"><span>Owner</span><span>Deals</span><span>Pipeline</span><span>Forecast</span></div>
+            {report.owners.slice(0, 6).map(item => <div key={item.owner}><strong>{item.owner}</strong><span>{item.deals}</span><span>{money(item.pipeline)}</span><b>{money(item.weighted)}</b></div>)}
+            {!report.owners.length && <p>No owner activity is available for this period.</p>}
+          </div>
+        </article>
+
+        <article className="crm-report-card crm-report-card--activity">
+          <header><div><span>ACTIVITY</span><h4>Recent opportunity movement</h4></div></header>
+          <div className="crm-report-activity">
+            {recent.map(item => <button type="button" key={item.id} onClick={onOpenPipeline}><i /><span><strong>{item.facility}</strong><small>{item.stage} · {item.owner || 'Unassigned'}</small></span><b>{money(item.annualValue)}</b></button>)}
+            {!recent.length && <p>No opportunity activity is available for this period.</p>}
+          </div>
+        </article>
+      </div>
+    </section>
+  )
+}
+
 export default function CRMPage({ facilities = [], recalls = [], projects = [], onSelectFacility, onNavigate }) {
-  const [activeTab, setActiveTab] = useState('pipeline')
+  const [activeTab, setActiveTab] = useState('reports')
   const [contacts, setContacts] = useState(() => loadStored('santera-crm-contacts', defaultContacts))
   const [templates, setTemplates] = useState(() => loadStored('santera-crm-templates', defaultTemplates))
   const [drafts, setDrafts] = useState(() => loadStored('santera-crm-drafts', []))
@@ -195,8 +318,10 @@ export default function CRMPage({ facilities = [], recalls = [], projects = [], 
       </section>
 
       <nav className="crm-tabs" aria-label="CRM workspaces">
-        {[['pipeline', 'Opportunity Pipeline'], ['territories', 'Territory Command'], ['prospects', 'Prospects'], ['contacts', 'Contact Intelligence'], ['templates', 'Template Studio'], ['drafts', 'Draft Approval'], ['connections', 'Connected Accounts']].map(([id, label]) => <button key={id} type="button" className={activeTab === id ? 'is-active' : ''} onClick={() => setActiveTab(id)}>{label}</button>)}
+        {[['reports', 'Reporting'], ['pipeline', 'Opportunity Pipeline'], ['territories', 'Territory Command'], ['prospects', 'Prospects'], ['contacts', 'Contact Intelligence'], ['templates', 'Template Studio'], ['drafts', 'Draft Approval'], ['connections', 'Connected Accounts']].map(([id, label]) => <button key={id} type="button" className={activeTab === id ? 'is-active' : ''} onClick={() => setActiveTab(id)}>{label}</button>)}
       </nav>
+
+      {activeTab === 'reports' && <CRMReportDashboard opportunities={opportunities} contacts={contacts} territorySummaries={territorySummaries} onOpenPipeline={() => setActiveTab('pipeline')} />}
 
       {activeTab === 'pipeline' && <>
         <section className="crm-opportunity-metrics">
