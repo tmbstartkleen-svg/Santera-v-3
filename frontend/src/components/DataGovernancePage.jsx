@@ -42,7 +42,8 @@ const PHASES = [
   ['Phase 1', 'Executive dark UI, territory CRM, unified map, free calendar export, data/license docs'],
   ['Phase 2 · Complete', 'Server-backed CRM opportunities, calendar event API, identity and access foundation'],
   ['Phase 3 · Complete', 'Microsoft tenant readiness, Graph capability registry, people mapping, and approved sync queue'],
-  ['Phase 4 · Next', 'Tenant OAuth callback, encrypted token vault, and live Outlook, Planner, Teams, To Do, and SharePoint workers'],
+  ['Phase 4 · Complete', 'PKCE tenant OAuth, AES-GCM token vault, refresh rotation, and approval-controlled Graph workers'],
+  ['Phase 5 · Next', 'Microsoft change notifications, conflict review, dead-letter recovery, and administrator release monitoring'],
 ]
 
 const CONNECTIVITY_AUDIT = [
@@ -91,8 +92,8 @@ const CONNECTIVITY_AUDIT = [
   {
     area: 'Microsoft + Apple Integrations',
     data: 'Tenant readiness, capability permissions, user mappings, approved queue, and connection audit activity',
-    status: 'Launch layer ready',
-    action: 'Complete administrator OAuth and encrypted token storage before activating provider workers.',
+    status: 'OAuth + worker ready',
+    action: 'Add encrypted runtime credentials, authorize the tenant, configure destinations, and verify the first controlled write.',
   },
   {
     area: 'Team + Admin',
