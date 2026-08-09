@@ -1,285 +1,43 @@
-import { useEffect, useMemo, useState } from 'react'
+import {useEffect,useMemo,useState} from 'react'
 import './IntegrationCenterPage.css'
 
-const MICROSOFT_STACK = [
-  {
-    id: 'microsoft365',
-    name: 'Microsoft 365 / Entra ID',
-    scope: 'Tenant identity, Graph authorization, consent, and secure token exchange.',
-    mode: 'Server-side OAuth required',
-    status: 'Requires tenant OAuth',
-    priority: 'Critical',
-    docsUrl: 'https://learn.microsoft.com/en-us/graph/auth/',
-    actionLabel: 'Graph auth docs',
-  },
-  {
-    id: 'outlook-mail',
-    name: 'Outlook Mail',
-    scope: 'Approved outreach drafts, reply metadata, and facility timeline links.',
-    mode: 'Graph Mail API after approval workflow',
-    status: 'Requires Graph mail consent',
-    priority: 'High',
-    docsUrl: 'https://learn.microsoft.com/en-us/graph/api/resources/mail-api-overview',
-    actionLabel: 'Mail API docs',
-    view: 'crm',
-  },
-  {
-    id: 'outlook-calendar',
-    name: 'Outlook Calendar',
-    scope: 'Plant visits, audits, travel, follow-ups, and meeting invitations.',
-    mode: 'Provider-neutral event model plus Graph calendar writes',
-    status: 'Requires Graph calendar consent',
-    priority: 'High',
-    docsUrl: 'https://learn.microsoft.com/en-us/graph/api/resources/calendar',
-    actionLabel: 'Calendar API docs',
-    view: 'calendar',
-  },
-  {
-    id: 'teams',
-    name: 'Microsoft Teams',
-    scope: 'Meetings, agendas, action items, channel notifications, and executive updates.',
-    mode: 'Graph Teams adapter',
-    status: 'Requires Teams Graph consent',
-    priority: 'High',
-    docsUrl: 'https://learn.microsoft.com/en-us/graph/teams-concept-overview',
-    actionLabel: 'Teams docs',
-    view: 'calendar',
-  },
-  {
-    id: 'sharepoint-onedrive',
-    name: 'SharePoint / OneDrive',
-    scope: 'Controlled document links, PDF exports, source references, and audit packets.',
-    mode: 'External object links through Microsoft Graph',
-    status: 'Requires files consent',
-    priority: 'Medium',
-    docsUrl: 'https://learn.microsoft.com/en-us/graph/onedrive-concept-overview',
-    actionLabel: 'Files docs',
-    view: 'reports',
-  },
-  {
-    id: 'excel',
-    name: 'Microsoft Excel',
-    scope: 'Facility, SSOP, equipment, training, and prospect import/export workflows.',
-    mode: 'Validated imports before database write',
-    status: 'Local import model only',
-    priority: 'Medium',
-    docsUrl: 'https://learn.microsoft.com/en-us/graph/api/resources/excel',
-    actionLabel: 'Excel API docs',
-    view: 'reports',
-  },
-]
+const EMPTY={actor:{},connection:{},runtime:{requirements:[]},capabilities:[],mappings:[],queue:[],activity:[],users:[],candidates:{work_items:[],calendar_events:[],controlled_documents:[]},governance:{}}
+const TARGETS={work_item:['planner','todo','outlook_calendar','teams','outlook_mail'],calendar_event:['outlook_calendar','teams'],controlled_document:['sharepoint']}
+const SOURCE_LABELS={work_item:'Planner work',calendar_event:'Calendar event',controlled_document:'Controlled document'}
+const SERVICE_LABELS={outlook_calendar:'Outlook Calendar',planner:'Microsoft Planner',todo:'Microsoft To Do',teams:'Microsoft Teams',sharepoint:'SharePoint / OneDrive',outlook_mail:'Outlook Mail'}
+const candidateKey={work_item:'work_items',calendar_event:'calendar_events',controlled_document:'controlled_documents'}
+const date=value=>value?new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Never'
+const initials=value=>String(value||'?').split(/\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase()
+async function request(options){const response=await fetch('/api/microsoft-365',options);const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||'Microsoft operating layer request failed.');return payload}
+const post=body=>request({method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
+function Status({children}){return <span className={`m365-status ${String(children||'').toLowerCase().replaceAll(' ','-')}`}>{children}</span>}
+function Empty({children}){return <div className="m365-empty">{children}</div>}
 
-const PROVIDER_STACK = [
-  {
-    id: 'apple-calendar',
-    name: 'Apple Calendar',
-    scope: 'One-way event files for visits, audits, follow-ups, and travel planning.',
-    mode: 'Free ICS export',
-    status: 'Local export available',
-    priority: 'High',
-    docsUrl: 'https://support.apple.com/guide/calendar/import-or-export-calendars-icl1023/mac',
-    actionLabel: 'Apple ICS docs',
-    view: 'calendar',
-  },
-  {
-    id: 'pdf-engine',
-    name: 'PDF Reports',
-    scope: 'SSOPs, CAPAs, audit packets, visit reports, proposals, and source references.',
-    mode: 'Generated Santera artifacts',
-    status: 'Local generation available',
-    priority: 'High',
-    view: 'reports',
-  },
-  {
-    id: 'google-calendar',
-    name: 'Google Calendar',
-    scope: 'Optional provider-neutral calendar adapter after Microsoft priority.',
-    mode: 'Future OAuth adapter',
-    status: 'Not connected',
-    priority: 'Low',
-    docsUrl: 'https://developers.google.com/calendar/api/guides/overview',
-    actionLabel: 'Google docs',
-    view: 'calendar',
-  },
-]
-
-function normalizeProvider(value) {
-  return String(value || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '')
-}
-
-function Badge({ children, tone = '' }) {
-  return <span className={`ic-badge ${String(tone).toLowerCase()}`}>{children}</span>
-}
-
-function statusTone(status, priority) {
-  const text = String(status || '').toLowerCase()
-  if (/connected|active/.test(text)) return 'connected'
-  if (/available|local/.test(text)) return 'available'
-  if (/requires/.test(text)) return 'requires'
-  return priority
-}
-
-function IntegrationCard({ item, connection, onNavigate }) {
-  const status = connection?.status || item.status
-  const connected = /connected|active/i.test(status)
-  const lastSync =
-    connection?.last_sync_at ||
-    connection?.last_synced_at ||
-    (connected ? 'Connected' : 'Not connected')
-
-  return (
-    <article className="ic-card">
-      <div className="ic-card__top">
-        <div className="ic-mark">{item.name.slice(0, 2).toUpperCase()}</div>
-        <Badge tone={statusTone(status, item.priority)}>{status}</Badge>
-      </div>
-      <h3>{item.name}</h3>
-      <p>{item.scope}</p>
-      <dl>
-        <div><dt>Mode</dt><dd>{item.mode}</dd></div>
-        <div><dt>Priority</dt><dd>{item.priority}</dd></div>
-        <div><dt>Last sync</dt><dd>{lastSync}</dd></div>
-      </dl>
-      <div className="ic-card__actions">
-        {item.view && (
-          <button type="button" onClick={() => onNavigate?.(item.view)}>
-            Open Santera data
-          </button>
-        )}
-        {item.docsUrl && (
-          <a href={item.docsUrl} target="_blank" rel="noreferrer">
-            {item.actionLabel || 'Open docs'}
-          </a>
-        )}
-      </div>
-    </article>
-  )
-}
-
-export default function IntegrationCenterPage({ onNavigate }) {
-  const [connections, setConnections] = useState([])
-  const [message, setMessage] = useState('')
-
-  useEffect(() => {
-    let cancelled = false
-    async function loadConnections() {
-      try {
-        const response = await fetch('/api/automation')
-        const data = await response.json()
-        if (!response.ok) throw new Error(data.error || 'Integration status unavailable.')
-        if (!cancelled) {
-          setConnections(data.integrations || [])
-          setMessage('')
-        }
-      } catch (error) {
-        if (!cancelled) setMessage(error.message)
-      }
-    }
-
-    loadConnections()
-    return () => { cancelled = true }
-  }, [])
-
-  const connectionMap = useMemo(() => {
-    const map = new Map()
-    connections.forEach(connection => {
-      map.set(normalizeProvider(connection.provider), connection)
-      map.set(normalizeProvider(connection.display_name), connection)
-    })
-    return map
-  }, [connections])
-
-  const connectedCount = useMemo(
-    () => connections.filter(item => /connected|active/i.test(item.status)).length,
-    [connections]
-  )
-  const trackedCount = MICROSOFT_STACK.length + PROVIDER_STACK.length
-
-  return (
-    <section className="integration-center">
-      <header className="ic-hero">
-        <div>
-          <p className="ic-eyebrow">ENTERPRISE CONNECTION CONTROL</p>
-          <h2>Microsoft, Apple, calendar, mail, Teams, and document readiness.</h2>
-          <span>
-            Santera only marks a provider connected when the backend reports an active connection.
-            Everything else is an actionable setup path, so there are no fake green lights.
-          </span>
-          <div className="ic-hero__actions">
-            <button type="button" onClick={() => onNavigate?.('calendar')}>Open calendar</button>
-            <button type="button" onClick={() => onNavigate?.('crm')}>Open CRM</button>
-            <a href="https://learn.microsoft.com/en-us/graph/overview" target="_blank" rel="noreferrer">Microsoft Graph</a>
-          </div>
-        </div>
-        <div className="ic-status-block">
-          <span>Connected apps</span>
-          <strong>{connectedCount}</strong>
-          <small>{trackedCount} tracked capabilities</small>
-        </div>
-      </header>
-
-      {message && <div className="ic-message">Connection status API note: {message}</div>}
-
-      <section className="ic-guardrails">
-        <article><span>Cost posture</span><strong>Free stack first</strong><small>Cloudflare, D1, public data, local drafts, and ICS export.</small></article>
-        <article><span>Security posture</span><strong>No browser tokens</strong><small>OAuth tokens belong server-side with encrypted storage.</small></article>
-        <article><span>Outreach posture</span><strong>Approval before send</strong><small>Drafts can be prepared; people approve release.</small></article>
-        <article><span>Record posture</span><strong>Facility 360 first</strong><small>External objects must link back to Santera records.</small></article>
-      </section>
-
-      <div className="ic-layout">
-        <section>
-          <div className="ic-section-heading">
-            <p className="ic-eyebrow">MICROSOFT 365 PRIORITY STACK</p>
-            <h3>Graph connections to wire next</h3>
-          </div>
-          <div className="ic-card-grid">
-            {MICROSOFT_STACK.map(item => (
-              <IntegrationCard
-                key={item.id}
-                item={item}
-                connection={connectionMap.get(normalizeProvider(item.id)) || connectionMap.get(normalizeProvider(item.name))}
-                onNavigate={onNavigate}
-              />
-            ))}
-          </div>
-        </section>
-
-        <aside className="ic-roadmap">
-          <p className="ic-eyebrow">IMPLEMENTATION ORDER</p>
-          <h3>Connector phases</h3>
-          {[
-            ['01', 'Santera calendar and free ICS export'],
-            ['02', 'Microsoft tenant registration and Graph OAuth'],
-            ['03', 'Outlook Calendar create/update adapter'],
-            ['04', 'Outlook approved email send and reply metadata'],
-            ['05', 'Teams meeting creation and notifications'],
-          ].map(([step, label]) => (
-            <button key={step} type="button" onClick={() => onNavigate?.(step === '01' ? 'calendar' : 'integrations')}>
-              <b>{step}</b><span>{label}</span>
-            </button>
-          ))}
-        </aside>
-      </div>
-
-      <section>
-        <div className="ic-section-heading">
-          <p className="ic-eyebrow">CALENDAR + OUTPUT FOUNDATION</p>
-          <h3>Free and provider-neutral capabilities</h3>
-        </div>
-        <div className="ic-card-grid ic-card-grid--three">
-          {PROVIDER_STACK.map(item => (
-            <IntegrationCard
-              key={item.id}
-              item={item}
-              connection={connectionMap.get(normalizeProvider(item.id)) || connectionMap.get(normalizeProvider(item.name))}
-              onNavigate={onNavigate}
-            />
-          ))}
-        </div>
-      </section>
-    </section>
-  )
+export default function IntegrationCenterPage({onNavigate}){
+ const[data,setData]=useState(EMPTY),[active,setActive]=useState('overview'),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[connection,setConnection]=useState({tenant_id:'',client_id:'',allowed_domain:'',redirect_uri:'',connection_mode:'Delegated'}),[mapping,setMapping]=useState({user_id:'',user_principal_name:'',microsoft_user_id:''}),[sync,setSync]=useState({source_entity_type:'work_item',source_entity_id:'',target_service:'planner',operation:'Create or update'})
+ async function load(){try{const payload=await request();setData(payload);setConnection({tenant_id:payload.connection?.tenant_id||'',client_id:payload.connection?.client_id||'',allowed_domain:payload.connection?.allowed_domain||'',redirect_uri:payload.connection?.redirect_uri||'',connection_mode:payload.connection?.connection_mode||'Delegated'})}catch(error){setMessage(error.message)}}
+ useEffect(()=>{let current=true;request().then(payload=>{if(!current)return;setData(payload);setConnection({tenant_id:payload.connection?.tenant_id||'',client_id:payload.connection?.client_id||'',allowed_domain:payload.connection?.allowed_domain||'',redirect_uri:payload.connection?.redirect_uri||'',connection_mode:payload.connection?.connection_mode||'Delegated'})}).catch(error=>current&&setMessage(error.message));return()=>{current=false}},[])
+ async function mutate(action,values,success){setBusy(true);setMessage('');try{const result=await post({action,...values});setMessage(result.note||success);await load();return true}catch(error){setMessage(error.message);return false}finally{setBusy(false)}}
+ async function saveConnection(event){event.preventDefault();await mutate('save_connection_metadata',connection,'Microsoft tenant metadata saved.')}
+ async function saveMapping(event){event.preventDefault();if(await mutate('save_user_mapping',mapping,'Microsoft user mapping prepared.'))setMapping({user_id:'',user_principal_name:'',microsoft_user_id:''})}
+ async function queueSync(event){event.preventDefault();if(await mutate('queue_sync',sync,'Microsoft synchronization prepared.'))setSync(current=>({...current,source_entity_id:''}))}
+ function chooseSource(type){setSync({source_entity_type:type,source_entity_id:'',target_service:TARGETS[type][0],operation:'Create or update'})}
+ const candidates=data.candidates?.[candidateKey[sync.source_entity_type]]||[],connected=data.connection?.status==='Connected',held=data.queue.filter(x=>x.sync_status==='Held for connection').length,queued=data.queue.filter(x=>x.sync_status==='Queued').length,mappedIds=new Set(data.mappings.map(x=>x.user_id)),unmapped=data.users.filter(x=>!mappedIds.has(x.id)),enabled=data.capabilities.filter(x=>x.enabled).length
+ const readiness=useMemo(()=>[
+  {label:'Tenant metadata',done:Boolean(data.connection?.tenant_id&&data.connection?.client_id),detail:data.connection?.tenant_id?'Tenant and application IDs recorded':'Tenant ID and application client ID required'},
+  {label:'Encrypted runtime',done:Boolean(data.runtime?.configured),detail:data.runtime?.configured?'Required runtime variables detected':'Three encrypted runtime variables required'},
+  {label:'Administrator authorization',done:Boolean(data.runtime?.authorized),detail:data.runtime?.authorized?'Microsoft tenant authorization verified':'External tenant authorization not yet completed'},
+  {label:'People mapping',done:Boolean(data.mappings.length),detail:data.mappings.length?`${data.mappings.length} company user mapping${data.mappings.length===1?'':'s'} prepared`:'Map Santera users to Microsoft accounts'},
+ ],[data])
+ return <section className="m365-page">
+  <header className="m365-hero"><div><p className="m365-eyebrow">BUILD 33 · MICROSOFT OPERATING LAYER</p><h2>One company workspace. Microsoft-ready.</h2><p>Prepare Outlook Calendar, Planner, To Do, Teams, SharePoint, and approved mail work from the same governed Santera records. Nothing is called connected until the backend verifies it.</p><div><button onClick={()=>setActive(data.actor?.can_manage?'connection':'queue')}>{data.actor?.can_manage?'Configure Microsoft 365':'Prepare my work'} →</button><button className="ghost" onClick={()=>setActive('queue')}>Open sync queue</button></div></div><aside><div className="m365-monogram"><span>M</span><small>365</small></div><div><span>Connection state</span><strong>{data.connection?.status||'Credentials required'}</strong><small>{enabled} capabilities prepared</small></div></aside></header>
+  {message&&<div className={`m365-message ${/saved|prepared|detected|queued|held/i.test(message)?'success':''}`}>{message}</div>}
+  <section className="m365-metrics"><article><span>Capability adapters</span><strong>{enabled}</strong><small>Enabled for launch</small></article><article><span>People mapped</span><strong>{data.mappings.length}</strong><small>{unmapped.length} remaining</small></article><article><span>Held safely</span><strong>{held}</strong><small>Awaiting connection</small></article><article><span>Ready queue</span><strong>{queued}</strong><small>Approved provider writes</small></article><article><span>External writes</span><strong>{connected?'Enabled':'0'}</strong><small>{connected?'Verified connection':'Connection required'}</small></article></section>
+  <nav className="m365-nav">{[['overview','Command overview'],...(data.actor?.can_manage?[['connection','Connection setup']]:[]),['queue','Work sync queue'],...(data.actor?.can_manage?[['people','People mapping']]:[]),['governance','Governance']].map(([id,label])=><button className={active===id?'active':''} onClick={()=>setActive(id)} key={id}>{label}{id==='queue'&&data.queue.length?<em>{data.queue.length}</em>:null}</button>)}</nav>
+  {active==='overview'&&<div className="m365-layout"><main><section className="m365-panel"><header><div><p className="m365-eyebrow">MICROSOFT GRAPH CAPABILITIES</p><h3>Launch-ready adapters</h3></div><Status>{data.connection?.status}</Status></header><div className="m365-capabilities">{data.capabilities.map((cap,index)=><article key={cap.id}><div className="m365-capability-top"><span>{String(index+1).padStart(2,'0')}</span><Status>{cap.enabled?cap.status:'Disabled'}</Status></div><h3>{cap.display_name}</h3><p>{cap.purpose}</p><dl><div><dt>Graph resource</dt><dd>{cap.graph_resource}</dd></div><div><dt>Permission</dt><dd>{cap.requested_scopes}</dd></div><div><dt>Direction</dt><dd>{cap.sync_direction}</dd></div><div><dt>Approval</dt><dd>{cap.approval_mode}</dd></div></dl>{data.actor?.can_manage&&<button onClick={()=>mutate('set_capability',{service_key:cap.service_key,enabled:!cap.enabled},`${cap.display_name} updated.`)}>{cap.enabled?'Disable adapter':'Enable adapter'}</button>}</article>)}</div></section></main><aside className="m365-readiness"><p className="m365-eyebrow">LAUNCH SEQUENCE</p><h3>Connection readiness</h3>{readiness.map((item,index)=><article className={item.done?'done':''} key={item.label}><span>{item.done?'✓':index+1}</span><div><strong>{item.label}</strong><small>{item.detail}</small></div></article>)}<button onClick={()=>setActive(readiness[0].done?'people':'connection')}>{readiness.every(x=>x.done)?'Connection ready':'Continue setup'} →</button></aside></div>}
+  {active==='connection'&&<div className="m365-connection-grid"><section className="m365-panel"><header><div><p className="m365-eyebrow">NON-SECRET TENANT METADATA</p><h3>Microsoft Entra application</h3></div><Status>{data.runtime?.status}</Status></header><form className="m365-form" onSubmit={saveConnection}><label><span>Tenant ID</span><input required value={connection.tenant_id} onChange={e=>setConnection({...connection,tenant_id:e.target.value})} placeholder="Microsoft tenant identifier"/></label><label><span>Application client ID</span><input required value={connection.client_id} onChange={e=>setConnection({...connection,client_id:e.target.value})} placeholder="App registration client identifier"/></label><label><span>Allowed company domain</span><input value={connection.allowed_domain} onChange={e=>setConnection({...connection,allowed_domain:e.target.value})} placeholder="company.com"/></label><label><span>Redirect URI</span><input value={connection.redirect_uri} onChange={e=>setConnection({...connection,redirect_uri:e.target.value})} placeholder="Production authorization callback"/></label><label><span>Connection mode</span><select value={connection.connection_mode} onChange={e=>setConnection({...connection,connection_mode:e.target.value})}><option>Delegated</option><option>Application</option></select></label><button disabled={busy}>{busy?'Saving…':'Save tenant metadata'}</button></form><p className="m365-form-note">Client secrets and access tokens are intentionally never accepted by this screen or stored in ordinary D1 fields.</p></section><section className="m365-panel"><header><div><p className="m365-eyebrow">ENCRYPTED RUNTIME GATE</p><h3>Credential readiness</h3></div></header><div className="m365-requirements">{data.runtime?.requirements?.map(item=><article className={item.configured?'done':''} key={item.name}><span>{item.configured?'✓':'—'}</span><div><strong>{item.name}</strong><small>{item.configured?'Encrypted variable detected':'Not detected in runtime'}</small></div></article>)}</div><button className="m365-primary" disabled={busy} onClick={()=>mutate('verify_runtime',{},'Runtime verification complete.')}>Verify runtime configuration</button><div className="m365-external-step"><strong>External administrator step</strong><p>After runtime credentials are present, a Microsoft tenant administrator must grant the requested Graph permissions. Santera keeps queued work held until that authorization is verified.</p><a href="https://learn.microsoft.com/en-us/graph/auth/" target="_blank" rel="noreferrer">Microsoft Graph authorization guidance →</a></div></section></div>}
+  {active==='queue'&&<div className="m365-queue-grid"><section className="m365-panel m365-queue-list"><header><div><p className="m365-eyebrow">APPROVED OUTBOUND WORK</p><h3>Microsoft synchronization queue</h3></div><span>{data.queue.length} records</span></header>{data.queue.length?data.queue.map(item=><article key={item.id}><span className="m365-service-mark">{initials(SERVICE_LABELS[item.target_service])}</span><div><strong>{item.source_title}</strong><small>{SOURCE_LABELS[item.source_entity_type]} → {SERVICE_LABELS[item.target_service]}</small><em>{item.operation} · prepared {date(item.created_at)}</em></div><Status>{item.sync_status}</Status>{!['Synced','Cancelled'].includes(item.sync_status)&&<button onClick={()=>mutate('cancel_sync',{id:item.id},'Sync item cancelled.')}>Cancel</button>}</article>):<Empty>No work has been approved for Microsoft synchronization.</Empty>}</section><aside className="m365-panel m365-queue-form"><p className="m365-eyebrow">PREPARE SYNC</p><h3>Send a Santera record</h3><p>Choose a governed internal record and its Microsoft destination. If the tenant is not connected, the approved request remains safely held.</p><form className="m365-form" onSubmit={queueSync}><label><span>Santera record type</span><select value={sync.source_entity_type} onChange={e=>chooseSource(e.target.value)}><option value="work_item">Planner work</option><option value="calendar_event">Calendar event</option><option value="controlled_document">Controlled document</option></select></label><label><span>Record</span><select required value={sync.source_entity_id} onChange={e=>setSync({...sync,source_entity_id:e.target.value})}><option value="">Select verified record</option>{candidates.map(item=><option value={item.id} key={item.id}>{item.title}{item.due_at?` · due ${date(item.due_at)}`:''}</option>)}</select></label><label><span>Microsoft destination</span><select value={sync.target_service} onChange={e=>setSync({...sync,target_service:e.target.value})}>{TARGETS[sync.source_entity_type].map(key=><option value={key} key={key}>{SERVICE_LABELS[key]}</option>)}</select></label><label><span>Operation</span><select value={sync.operation} onChange={e=>setSync({...sync,operation:e.target.value})}><option>Create or update</option><option>Create only</option><option>Update only</option></select></label><button disabled={busy||!sync.source_entity_id}>{busy?'Preparing…':'Approve and prepare sync'}</button></form></aside></div>}
+  {active==='people'&&<div className="m365-people-grid"><section className="m365-panel"><header><div><p className="m365-eyebrow">IDENTITY BRIDGE</p><h3>Santera ↔ Microsoft users</h3></div><span>{data.mappings.length} mapped</span></header>{data.mappings.length?<div className="m365-mappings">{data.mappings.map(item=><article key={item.id}><span>{initials(item.name)}</span><div><strong>{item.name}</strong><small>{item.title||item.department||'Company user'}</small></div><div><strong>{item.user_principal_name}</strong><small>{item.microsoft_user_id||'Microsoft object ID pending verification'}</small></div><Status>{item.mapping_status}</Status></article>)}</div>:<Empty>No Microsoft people mappings prepared.</Empty>}</section><aside className="m365-panel"><p className="m365-eyebrow">PREPARE A MAPPING</p><h3>Match a company user</h3><form className="m365-form" onSubmit={saveMapping}><label><span>Santera user</span><select required value={mapping.user_id} onChange={e=>{const user=data.users.find(x=>x.id===e.target.value);setMapping({...mapping,user_id:e.target.value,user_principal_name:user?.email||''})}}><option value="">Select company user</option>{data.users.map(user=><option value={user.id} key={user.id}>{user.name} · {user.email}</option>)}</select></label><label><span>Microsoft user principal name</span><input type="email" required value={mapping.user_principal_name} onChange={e=>setMapping({...mapping,user_principal_name:e.target.value})} placeholder="person@company.com"/></label><label><span>Microsoft object ID</span><input value={mapping.microsoft_user_id} onChange={e=>setMapping({...mapping,microsoft_user_id:e.target.value})} placeholder="Optional until directory verification"/></label><button disabled={busy}>Prepare mapping</button></form></aside></div>}
+  {active==='governance'&&<section className="m365-panel"><header><div><p className="m365-eyebrow">CONNECTION GOVERNANCE</p><h3>Rules that remain true at launch</h3></div><Status>Approval controlled</Status></header><div className="m365-governance">{[['01','Connection truth','A provider is only connected after backend authorization verification; saved metadata never creates a green light.'],['02','Least privilege','Each adapter declares its required Microsoft Graph permission so administrators can review consent before launch.'],['03','Human approval','Calendar, task, meeting, document, and email writes enter an approved queue with an accountable Santera user.'],['04','Durable ownership','Santera remains the system of record. Microsoft identifiers and links are stored as synchronization metadata.'],['05','Failure safety','Unconnected work is held, failures remain visible, and completed provider writes cannot be silently cancelled.'],['06','Secret handling',`${data.governance?.token_storage||'Encrypted runtime only'}; ordinary database forms accept non-secret identifiers only.`]].map(([n,title,copy])=><article key={n}><span>{n}</span><div><strong>{title}</strong><p>{copy}</p></div></article>)}</div><div className="m365-governance-actions"><button onClick={()=>onNavigate?.('access')}>Open Access & Security</button><button onClick={()=>onNavigate?.('planner')}>Open Company Planner</button><button onClick={()=>onNavigate?.('calendar')}>Open Calendar Command</button></div></section>}
+ </section>
 }

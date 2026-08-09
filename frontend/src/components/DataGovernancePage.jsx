@@ -34,15 +34,15 @@ const DATA_SECTIONS = [
     owner: 'Authorized user or customer tenant',
     use: 'Approved email, meetings, calendar sync, Teams notifications, SharePoint links, and PDF exports',
     restriction: 'Store metadata and secure references only; do not store secrets in browser storage.',
-    records: ['integration_connections', 'external_object_links', 'calendar_events', 'pdf_artifacts'],
+    records: ['microsoft_tenant_connections', 'microsoft_sync_queue', 'microsoft_user_mappings', 'calendar_events', 'pdf_artifacts'],
   },
 ]
 
 const PHASES = [
   ['Phase 1', 'Executive dark UI, territory CRM, unified map, free calendar export, data/license docs'],
-  ['Phase 2', 'Server-backed CRM opportunities, calendar event API, Microsoft Graph OAuth scaffolding'],
-  ['Phase 3', 'Outlook draft/send approval, Teams meeting creation, SharePoint/OneDrive document references'],
-  ['Phase 4', 'Advanced workflow runtime, PDF generation, audit packets, AI-assisted sanitation actions'],
+  ['Phase 2 · Complete', 'Server-backed CRM opportunities, calendar event API, identity and access foundation'],
+  ['Phase 3 · Complete', 'Microsoft tenant readiness, Graph capability registry, people mapping, and approved sync queue'],
+  ['Phase 4 · Next', 'Tenant OAuth callback, encrypted token vault, and live Outlook, Planner, Teams, To Do, and SharePoint workers'],
 ]
 
 const CONNECTIVITY_AUDIT = [
@@ -85,14 +85,14 @@ const CONNECTIVITY_AUDIT = [
   {
     area: 'Calendar',
     data: 'Generated visit, recall review, construction outreach, and route events',
-    status: 'Free ICS',
-    action: 'Add D1 calendar events, then Microsoft Graph writeback after OAuth.',
+    status: 'D1 + ICS + sync queue',
+    action: 'Verify tenant OAuth before releasing approved Outlook Calendar or Teams writes.',
   },
   {
     area: 'Microsoft + Apple Integrations',
-    data: 'Integration registry and setup paths',
-    status: 'Setup only',
-    action: 'Implement server-side OAuth and never store provider tokens in browser storage.',
+    data: 'Tenant readiness, capability permissions, user mappings, approved queue, and connection audit activity',
+    status: 'Launch layer ready',
+    action: 'Complete administrator OAuth and encrypted token storage before activating provider workers.',
   },
   {
     area: 'Team + Admin',
@@ -103,8 +103,8 @@ const CONNECTIVITY_AUDIT = [
   {
     area: 'Santera Copilot',
     data: 'Loaded facilities, recalls, construction, and company intelligence',
-    status: 'Grounded local',
-    action: 'Add cited server-side assistant answers before external model deployment.',
+    status: 'Grounded + cited',
+    action: 'Keep external model use disabled until governance, approval, and provider controls are explicitly configured.',
   },
 ]
 

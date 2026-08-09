@@ -121,7 +121,7 @@ export default function CalendarCenterPage({
         <div>
           <p className="cal-eyebrow">SANTERA CALENDAR COMMAND</p>
           <h2>Visits, recalls, construction, and follow-ups in one executive schedule.</h2>
-          <span>The internal calendar works without paid services. Outlook sync and Teams meeting creation can attach later through Microsoft Graph.</span>
+          <span>The internal calendar works without paid services. Approved Outlook and Teams work can now enter the Microsoft operating-layer queue and remains held until tenant authorization is verified.</span>
         </div>
         <div className="cal-actions">
           <button type="button" onClick={() => onNavigate?.('planner')}>Open Planner</button>
@@ -166,8 +166,8 @@ export default function CalendarCenterPage({
           </div>
           {[
             ['Apple Calendar', 'ICS download ready'],
-            ['Outlook Calendar', 'Graph adapter next'],
-            ['Microsoft Teams', 'Meeting adapter next'],
+            ['Outlook Calendar', 'Approval queue ready'],
+            ['Microsoft Teams', 'Approval queue ready'],
             ['Santera Calendar Feed', 'Revocable feed planned'],
           ].map(([name, status]) => (
             <div className="cal-provider" key={name}>
