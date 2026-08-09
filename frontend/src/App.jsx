@@ -9,6 +9,7 @@ import GeocodingPanel from './components/GeocodingPanel'
 import CollaborationPage from './components/CollaborationPage'
 import CompanySetupPage from './components/CompanySetupPage'
 import AccessSecurityPage from './components/AccessSecurityPage'
+import ControlledDocumentsPage from './components/ControlledDocumentsPage'
 import AutomationPage from './components/AutomationPage'
 import ProductivityCenter from './components/ProductivityCenter'
 import CRMPage from './components/CRMPage'
@@ -906,6 +907,7 @@ export default function App() {
     admin: 'Team & Admin',
     setup: 'Company Setup',
     access: 'Access & Security',
+    documents: 'Controlled Document Center',
     collaboration: 'Team & Admin',
     automation: 'Sanitation Operating System',
     reports: 'Data & License',
@@ -1088,6 +1090,10 @@ export default function App() {
 
             {view === 'access' && (
               <AccessSecurityPage />
+            )}
+
+            {view === 'documents' && (
+              <ControlledDocumentsPage />
             )}
 
             {view === 'automation' && (
