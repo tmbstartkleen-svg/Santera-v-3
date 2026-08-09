@@ -18,6 +18,7 @@ const NAV_ITEMS = [
   ['recalls', 'Recall + NR', 'alert'],
   ['construction', 'Expansion Intel', 'factory'],
   ['automation', 'Sanitation OS', 'chart'],
+  ['fsqa', 'FSQA Command', 'shield'],
   ['documents', 'Document Center', 'document'],
   ['setup', 'Company Setup', 'building'],
   ['access', 'Access & Security', 'shield'],
@@ -30,7 +31,7 @@ const PRIMARY_NAV_IDS = ['dashboard', 'actions', 'mission', 'facilities', 'crm',
 const NAV_GROUPS = [
   ['Command', ['dashboard', 'actions', 'mission', 'ai', 'planner']],
   ['Growth', ['crm', 'territories', 'map', 'route', 'construction']],
-  ['Operations', ['facilities', 'recalls', 'automation', 'documents', 'calendar']],
+  ['Operations', ['facilities', 'recalls', 'automation', 'fsqa', 'documents', 'calendar']],
   ['Organization', ['setup', 'access', 'admin', 'integrations', 'industry', 'reports']],
 ]
 

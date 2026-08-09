@@ -10,6 +10,7 @@ import CollaborationPage from './components/CollaborationPage'
 import CompanySetupPage from './components/CompanySetupPage'
 import AccessSecurityPage from './components/AccessSecurityPage'
 import ControlledDocumentsPage from './components/ControlledDocumentsPage'
+import FSQACommandCenterPage from './components/FSQACommandCenterPage'
 import AutomationPage from './components/AutomationPage'
 import ProductivityCenter from './components/ProductivityCenter'
 import CRMPage from './components/CRMPage'
@@ -908,6 +909,7 @@ export default function App() {
     setup: 'Company Setup',
     access: 'Access & Security',
     documents: 'Controlled Document Center',
+    fsqa: 'FSQA Command Center',
     collaboration: 'Team & Admin',
     automation: 'Sanitation Operating System',
     reports: 'Data & License',
@@ -1094,6 +1096,10 @@ export default function App() {
 
             {view === 'documents' && (
               <ControlledDocumentsPage />
+            )}
+
+            {view === 'fsqa' && (
+              <FSQACommandCenterPage onNavigate={setView} />
             )}
 
             {view === 'automation' && (
