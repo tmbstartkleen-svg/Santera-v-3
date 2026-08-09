@@ -8,6 +8,7 @@ import RoutePlanner from './components/RoutePlanner'
 import GeocodingPanel from './components/GeocodingPanel'
 import CollaborationPage from './components/CollaborationPage'
 import CompanySetupPage from './components/CompanySetupPage'
+import AccessSecurityPage from './components/AccessSecurityPage'
 import AutomationPage from './components/AutomationPage'
 import ProductivityCenter from './components/ProductivityCenter'
 import CRMPage from './components/CRMPage'
@@ -904,6 +905,7 @@ export default function App() {
     route: 'Route Center',
     admin: 'Team & Admin',
     setup: 'Company Setup',
+    access: 'Access & Security',
     collaboration: 'Team & Admin',
     automation: 'Sanitation Operating System',
     reports: 'Data & License',
@@ -1082,6 +1084,10 @@ export default function App() {
 
             {view === 'setup' && (
               <CompanySetupPage />
+            )}
+
+            {view === 'access' && (
+              <AccessSecurityPage />
             )}
 
             {view === 'automation' && (
