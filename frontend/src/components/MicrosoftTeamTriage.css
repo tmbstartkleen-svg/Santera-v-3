@@ -1,0 +1,2 @@
+@media(max-width:850px){.m365-triage-ledger{position:static}.m365-triage-controls{grid-template-columns:1fr;margin-left:49px}}
+@media(max-width:580px){.m365-triage-toolbar{align-items:stretch;flex-direction:column}.m365-triage-toolbar input{min-width:0;width:100%}.m365-triage-item-head{grid-template-columns:35px 1fr}.m365-triage-item-head>.m365-status{grid-column:2}.m365-triage-controls{margin-left:0}.m365-triage-actions{justify-content:flex-start}}

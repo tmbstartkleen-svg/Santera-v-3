@@ -33,6 +33,8 @@ export default function MissionControl({
   const outlookFlagged = (microsoftOps.outlookWork || []).filter(item =>
     item.item_kind !== 'Calendar event' && !['Dismissed', 'Completed', 'Removed', 'Converted to Santera task'].includes(item.work_status)
   )
+  const outlookUnassigned = outlookFlagged.filter(item => !item.assigned_to_user_id).length
+  const outlookOverdue = outlookFlagged.filter(item => item.assigned_to_user_id && item.due_at && new Date(item.due_at).getTime() < Date.now()).length
   const microsoftRecovery =
     (microsoftOps.conflicts || []).filter(item => item.status === 'Open').length +
     (microsoftOps.deadLetters || []).filter(item => item.status === 'Open').length +
@@ -49,7 +51,9 @@ export default function MissionControl({
     highValueFacilities: rankedFacilities.filter(item => item.opportunity.score >= 70).length,
     newFacilities: facilities.filter(item => withinDays(item.created_at || item.updated_at, 7)).length,
     outlookFlagged: outlookFlagged.length,
-  }), [facilities, outlookFlagged.length, projects, rankedFacilities, recalls])
+    outlookUnassigned,
+    outlookOverdue,
+  }), [facilities, outlookFlagged.length, outlookOverdue, outlookUnassigned, projects, rankedFacilities, recalls])
 
   const territoryHealth = useMemo(() => {
     const states = new Map()
@@ -66,7 +70,8 @@ export default function MissionControl({
   const alerts = useMemo(() => {
     const items = []
     if (microsoftRecovery) items.push({ level: 'critical', text: `${microsoftRecovery} Microsoft reliability item${microsoftRecovery === 1 ? '' : 's'} require recovery` })
-    if (metrics.outlookFlagged) items.push({ level: 'warning', text: `${metrics.outlookFlagged} flagged Outlook email or task item${metrics.outlookFlagged === 1 ? '' : 's'} need action` })
+    if (metrics.outlookOverdue) items.push({ level: 'critical', text: `${metrics.outlookOverdue} assigned Outlook item${metrics.outlookOverdue === 1 ? ' is' : 's are'} overdue` })
+    if (metrics.outlookUnassigned) items.push({ level: 'warning', text: `${metrics.outlookUnassigned} flagged Outlook item${metrics.outlookUnassigned === 1 ? '' : 's'} need an owner` })
     if (metrics.criticalToday) items.push({ level: 'critical', text: `${metrics.criticalToday} critical recall signal${metrics.criticalToday === 1 ? '' : 's'} today` })
     if (metrics.criticalFacilities) items.push({ level: 'critical', text: `${metrics.criticalFacilities} facility opportunit${metrics.criticalFacilities === 1 ? 'y is' : 'ies are'} scoring 85 or higher` })
     if (metrics.newProjects) items.push({ level: 'warning', text: `${metrics.newProjects} new construction project${metrics.newProjects === 1 ? '' : 's'} this week` })
@@ -98,7 +103,7 @@ export default function MissionControl({
         <article><span>Critical opportunities</span><strong>{metrics.criticalFacilities}</strong><small>Facility score 85+</small></article>
         <article><span>High-value facilities</span><strong>{metrics.highValueFacilities}</strong><small>Facility score 70+</small></article>
         <article><span>New projects this week</span><strong>{metrics.newProjects}</strong><small>Construction pipeline</small></article>
-        <article><span>Outlook flagged work</span><strong>{metrics.outlookFlagged}</strong><small>Email and Microsoft tasks</small></article>
+        <article><span>Outlook flagged work</span><strong>{metrics.outlookFlagged}</strong><small>{metrics.outlookUnassigned} unassigned · {metrics.outlookOverdue} overdue</small></article>
       </div>
 
       <div className="mission-control__grid">
@@ -130,7 +135,7 @@ export default function MissionControl({
           </div>
           <div className="mission-recommendation">
             <span>Recommended action</span>
-            <strong>{microsoftRecovery ? 'Open Microsoft Reliability and resolve the provider sync issue before relying on downstream Outlook work.' : metrics.outlookFlagged ? 'Review flagged Outlook email and tasks, then convert the accountable work into Company Planner.' : firstOpportunity?.opportunity.recommendedAction || 'Review the strongest intelligence signals, then qualify the most relevant facilities.'}</strong>
+            <strong>{microsoftRecovery ? 'Open Microsoft Reliability and resolve the provider sync issue before relying on downstream Outlook work.' : metrics.outlookOverdue ? 'Escalate overdue Outlook work, confirm its owner, and protect the deadline in Company Planner.' : metrics.outlookUnassigned ? 'Assign every unowned Outlook item to a teammate with a clear deadline and expected outcome.' : metrics.outlookFlagged ? 'Review flagged Outlook email and tasks, then convert the accountable work into Company Planner.' : firstOpportunity?.opportunity.recommendedAction || 'Review the strongest intelligence signals, then qualify the most relevant facilities.'}</strong>
             <button type="button" onClick={() => microsoftRecovery || metrics.outlookFlagged ? onNavigate?.('integrations') : firstOpportunity ? openFacility(firstOpportunity) : onNavigate?.('facilities')}>
               {microsoftRecovery || metrics.outlookFlagged ? 'Open Outlook Work' : firstOpportunity ? 'Open Top Facility' : 'Open Facilities'}
             </button>
