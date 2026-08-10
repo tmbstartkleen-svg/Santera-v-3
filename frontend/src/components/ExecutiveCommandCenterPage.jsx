@@ -192,6 +192,9 @@ export default function ExecutiveCommandCenterPage({
   const [sanitationRecords, setSanitationRecords] = useState(() =>
     loadStored('santera-sanitation-records', {})
   )
+  const [microsoftOps, setMicrosoftOps] = useState({
+    outlookWork: [], checkpoints: [], conflicts: [], deadLetters: [], health: null,
+  })
 
   useEffect(() => {
     saveStored('santera-dashboard-mode', dashboardMode)
@@ -201,9 +204,10 @@ export default function ExecutiveCommandCenterPage({
     let mounted = true
 
     async function loadSharedOperatingData() {
-      const [crmResult, sanitationResult] = await Promise.allSettled([
+      const [crmResult, sanitationResult, microsoftResult] = await Promise.allSettled([
         fetchJSONOptional('/api/crm'),
         fetchJSONOptional('/api/sanitation'),
+        fetchJSONOptional('/api/microsoft-365'),
       ])
 
       if (!mounted) return
@@ -220,6 +224,10 @@ export default function ExecutiveCommandCenterPage({
         if (shouldUseServerRecords(sanitationResult.value.recordCount, localRecords)) {
           setSanitationRecords(sanitationResult.value.records || {})
         }
+      }
+
+      if (microsoftResult.status === 'fulfilled') {
+        setMicrosoftOps(microsoftResult.value)
       }
     }
 
@@ -528,10 +536,25 @@ export default function ExecutiveCommandCenterPage({
   const dueRelationshipCount = relationships.filter(item => item.nextFollowUp && new Date(item.nextFollowUp) <= new Date()).length
   const importantRecalls = sortNewest(recalls.filter(item => isImportantRecall(item)))
   const importantProjects = sortNewest(projects.filter(item => isImportantProject(item)))
+  const flaggedOutlookWork = (microsoftOps.outlookWork || []).filter(item =>
+    item.item_kind !== 'Calendar event' && !['Dismissed', 'Completed', 'Removed', 'Converted to Santera task'].includes(item.work_status)
+  )
+  const microsoftRecoveryCount =
+    (microsoftOps.conflicts || []).filter(item => item.status === 'Open').length +
+    (microsoftOps.deadLetters || []).filter(item => item.status === 'Open').length +
+    (microsoftOps.checkpoints || []).filter(item => ['Failed', 'Full resync required'].includes(item.status)).length
   const priorityCards = [
     sourceErrors.length ? {
       id: 'source-warning', tone: 'critical', label: 'SOURCE ATTENTION', value: sourceErrors.length,
       title: 'A live intelligence source needs review', detail: sourceErrors[0], action: 'Retry source sync', onOpen: onSync,
+    } : null,
+    microsoftRecoveryCount ? {
+      id: 'microsoft-recovery', tone: 'critical', label: 'MICROSOFT RELIABILITY', value: microsoftRecoveryCount,
+      title: 'Outlook synchronization needs review', detail: 'A delta checkpoint, conflict, or exhausted provider write requires an administrator decision.', action: 'Open reliability control', onOpen: () => onNavigate?.('integrations'),
+    } : null,
+    flaggedOutlookWork.length ? {
+      id: 'outlook-flagged', tone: 'warning', label: 'OUTLOOK FLAGGED WORK', value: flaggedOutlookWork.length,
+      title: 'Flagged email or Microsoft tasks need action', detail: flaggedOutlookWork[0].title || 'Open Outlook work is ready to convert or delegate.', action: 'Open Flagged Work', onOpen: () => onNavigate?.('integrations'),
     } : null,
     importantRecalls.length ? {
       id: 'priority-recalls', tone: 'critical', label: 'RECALL INTELLIGENCE', value: importantRecalls.length,

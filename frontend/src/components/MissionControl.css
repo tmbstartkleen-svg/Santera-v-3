@@ -1,4 +1,6 @@
 .mission-control {
+  --mission-gold: #d7ad5c;
+  --mission-gold-hi: #f2d38d;
   display: grid;
   gap: 18px;
 }
@@ -6,8 +8,8 @@
 .mission-control__hero,
 .mission-panel,
 .mission-control__metrics article {
-  border: 1px solid rgba(111, 224, 173, 0.13);
-  background: linear-gradient(145deg, rgba(14, 31, 27, 0.98), rgba(7, 18, 15, 0.98));
+  border: 1px solid rgba(215, 173, 92, 0.17);
+  background: linear-gradient(145deg, rgba(18, 19, 21, 0.99), rgba(8, 9, 10, 0.99));
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.24);
 }
 
@@ -31,7 +33,7 @@
 .mission-control__hero p:not(.mission-control__eyebrow) {
   max-width: 760px;
   margin: 0;
-  color: #93aaa0;
+  color: #96969a;
   line-height: 1.65;
 }
 
@@ -39,7 +41,7 @@
 .mission-panel__heading span,
 .mission-recommendation > span {
   margin: 0;
-  color: #71e3ac;
+  color: var(--mission-gold);
   font-size: 0.72rem;
   font-weight: 900;
   letter-spacing: 0.14em;
@@ -47,10 +49,10 @@
 }
 
 .mission-control button {
-  border: 1px solid rgba(113, 227, 172, 0.23);
+  border: 1px solid rgba(215, 173, 92, 0.28);
   border-radius: 10px;
-  color: #dfffee;
-  background: rgba(113, 227, 172, 0.08);
+  color: var(--mission-gold-hi);
+  background: rgba(215, 173, 92, 0.08);
   cursor: pointer;
   font: inherit;
   font-weight: 800;
@@ -59,9 +61,12 @@
 
 .mission-control button:hover {
   transform: translateY(-1px);
-  border-color: rgba(113, 227, 172, 0.45);
-  background: rgba(113, 227, 172, 0.15);
+  border-color: rgba(215, 173, 92, 0.55);
+  background: rgba(215, 173, 92, 0.15);
 }
+
+.mission-control__hero-actions { display: flex; flex: 0 0 auto; gap: 8px; }
+.mission-control__hero-actions button { padding: 12px 16px; }
 
 .mission-control__hero > button {
   flex: 0 0 auto;
@@ -70,7 +75,7 @@
 
 .mission-control__metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -85,7 +90,7 @@
 .mission-control__metrics small,
 .mission-panel small,
 .mission-panel--coverage > small {
-  color: #839a90;
+  color: #858589;
 }
 
 .mission-control__metrics strong {
@@ -163,7 +168,7 @@
 
 .mission-ranking strong {
   overflow: hidden;
-  color: #f6fffa;
+  color: #e8e5de;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -180,8 +185,8 @@
   width: 42px;
   height: 42px;
   border-radius: 11px;
-  color: #dffff0;
-  background: rgba(113, 227, 172, 0.14);
+  color: var(--mission-gold-hi);
+  background: rgba(215, 173, 92, 0.14);
   font-style: normal;
   font-weight: 900;
 }
@@ -193,7 +198,7 @@
   padding: 12px 13px;
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 11px;
-  color: #d8e6df;
+  color: #d8d5ce;
   background: rgba(255, 255, 255, 0.025);
 }
 
@@ -207,20 +212,20 @@
 
 .mission-alerts .is-critical i { background: #ff6b6b; }
 .mission-alerts .is-warning i { background: #f1be5b; }
-.mission-alerts .is-positive i { background: #71e3ac; }
+.mission-alerts .is-positive i { background: var(--mission-gold); }
 
 .mission-recommendation {
   display: grid;
   gap: 10px;
   margin-top: 16px;
   padding: 16px;
-  border: 1px solid rgba(113, 227, 172, 0.12);
+  border: 1px solid rgba(215, 173, 92, 0.16);
   border-radius: 13px;
-  background: rgba(113, 227, 172, 0.045);
+  background: rgba(215, 173, 92, 0.045);
 }
 
 .mission-recommendation strong {
-  color: #edf8f2;
+  color: #eee9df;
   line-height: 1.5;
 }
 
@@ -245,7 +250,7 @@
 }
 
 .mission-territories strong {
-  color: #f6fffa;
+  color: #e8e5de;
 }
 
 .mission-territories small {
@@ -259,8 +264,8 @@
   min-width: 34px;
   height: 30px;
   border-radius: 9px;
-  color: #e6fff1;
-  background: rgba(113, 227, 172, 0.12);
+  color: var(--mission-gold-hi);
+  background: rgba(215, 173, 92, 0.12);
 }
 
 .mission-coverage {
@@ -279,7 +284,7 @@
 }
 
 .mission-coverage span {
-  color: #81978e;
+  color: #858589;
   font-size: 0.74rem;
 }
 
@@ -300,7 +305,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #4fc98e, #8af0bd);
+  background: linear-gradient(90deg, #9b752f, var(--mission-gold-hi));
 }
 
 @media (max-width: 1100px) {
@@ -319,6 +324,8 @@
     flex-direction: column;
     padding: 22px;
   }
+
+  .mission-control__hero-actions { flex-wrap: wrap; }
 
   .mission-control__metrics,
   .mission-coverage {
