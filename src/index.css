@@ -1,0 +1,4 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+body{background:#080808;color:#E5E5E5;font-family:Inter}
+.gold-gradient{background:linear-gradient(135deg,#D4AF37 0%,#FFD700 100%)}
+.card{ @apply bg-[#121212] border border-[#222] rounded-2xl }

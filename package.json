@@ -1,21 +1,20 @@
 {
-  "name": "santera-v3-elite",
-  "version": "3.1.0",
-  "private": true,
+  "name": "santera-v-3",
   "type": "module",
   "scripts": {
-    "dev": "wrangler pages dev dist --d1=santera-db --local --compatibility-date=2026-03-01",
-    "build": "vite build || echo 'no vite yet - using src'",
-    "deploy": "wrangler pages deploy dist --project-name=santera-v3",
-    "db:push": "wrangler d1 execute santera-db --remote --file=./migrations/0001_init.sql",
-    "sync:export": "bash ./scripts/sync-with-meta-ai.sh"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
   },
   "dependencies": {
-    "hono": "^4.7.0",
-    "jose": "^5.6.0"
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "wrangler": "^3.80.0",
-    "vite": "^5.4.0"
+    "@vitejs/plugin-react": "^4.3.3",
+    "vite": "^5.4.0",
+    "tailwindcss": "^3.4.1",
+    "postcss": "^8.4.0",
+    "autoprefixer": "^10.4.20"
   }
 }

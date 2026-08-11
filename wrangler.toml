@@ -1,19 +1,13 @@
-name = "santera-v3-elite"
-type = "pages"
+
+name = "santera-v-3"
+type = "javascript"
 pages_build_output_dir = "dist"
-compatibility_date = "2026-03-01"
-compatibility_flags = ["nodejs_compat"]
+compatibility_date = "2024-11-01"
+
+[vars]
+MAPBOX_TOKEN = ""
 
 [[d1_databases]]
 binding = "DB"
 database_name = "santera-db"
 database_id = "REPLACE_WITH_YOUR_D1_ID"
-migrations_dir = "migrations"
-
-[vars]
-FDA_API_BASE = "https://api.fda.gov/food/enforcement.json"
-SYNC_MIN_INTERVAL_MINUTES = "15"
-RECALL_CUTOFF_DATE = "2026-03-01"
-
-# Secrets - run: wrangler secret put <NAME>
-# CLOUDFLARE_ACCESS_AUD, CF_ACCESS_TEAM_DOMAIN, FDA_API_KEY, ENCRYPTION_KEY

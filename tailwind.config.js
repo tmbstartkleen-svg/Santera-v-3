@@ -1,0 +1,1 @@
+export default { content: ["./index.html","./src/**/*.{js,ts,jsx,tsx}"], theme:{extend:{colors:{gold:"#D4AF37",gold2:"#FFD700"},fontFamily:{sans:["Inter"],mono:["JetBrains Mono"]}}}}
