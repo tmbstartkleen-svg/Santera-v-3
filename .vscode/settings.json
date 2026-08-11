@@ -1,3 +1,8 @@
 {
-    "git.ignoreLimitWarning": true
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "files.associations": {
+    "*.sql": "sql"
+  },
+  "workbench.colorTheme": "Default Dark+"
 }
